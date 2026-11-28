@@ -44,6 +44,7 @@ function catalogConditionBadge(condition) {
 }
 function confirmedLocation(a) {
   if (a.import_id) return 'Місце потребує уточнення';
+  if (a.storage_address) return a.storage_address;
   if (a.location_type==='warehouse') return a.warehouse_id ? nameOf('warehouses',a.warehouse_id) : 'Місце потребує уточнення';
   if (a.location_type==='project') return 'На проєкті';
   return ({in_transit:'У дорозі',contractor:'У підрядника',workshop:'У майстерні',
@@ -340,35 +341,112 @@ function renderCatalog() {
   fetchImportedCatalog(status,()=>{refreshCatalogMetrics();liveResults();});
 }
 
-function renderCatalogLocations() {
-  app.innerHTML='<h1>Шоу та склади</h1><p id="location-load" class="catalog-status" aria-live="polite"></p><div id="catalog-locations"></div>';
-  const root=app.querySelector('#catalog-locations');
-  const update=()=>{
-    const rows=catalogRows();
-    root.replaceChildren();
-    for(const [table,label,key] of [['shows','Шоу','show_id'],['warehouses','Склади','warehouse_id']]) {
-      const section=document.createElement('section');
-      section.className='catalog-location-list';
-      section.innerHTML=`<h2>${label}</h2>`;
-      for(const entry of refs[table]||[]) {
-        const matched=rows.filter(a=>a[key]===entry.id);
-        const imported=matched.filter(a=>a.import_id).length;
-        const confirmed=matched.length-imported;
-        const button=document.createElement('button');
-        button.className='card catalog-location-card';
-        button.innerHTML=`<strong>${esc(entry.name)}</strong><small>${confirmed} облікових записів${imported?` · ${imported} за джерелом, потребують уточнення`:''}</small>`;
-        button.onclick=()=>{
-          catalog.query='';
-          for(const [field] of catalogFields) catalog[field]='';
-          catalog[table==='shows'?'show':'warehouse']=entry.id;
-          catalogVisible=36;
-          go('catalog');
-        };
-        section.append(button);
-      }
-      root.append(section);
-    }
+let locationTab='shows';
+let selectedLocation=null;
+
+const locationSections={
+  shows:{title:'Шоу',single:'Шоу',filter:'show',field:'show_id'},
+  warehouses:{title:'Склади',single:'Склад',filter:'warehouse',field:'warehouse_id'}
+};
+
+function locationCounts(table,id) {
+  const matched=catalogRows().filter(asset=>asset[locationSections[table].field]===id);
+  const registered=matched.filter(asset=>!asset.import_id);
+  return {
+    verified:registered.filter(asset=>asset.condition && asset.condition!=='unverified'
+      && (table!=='warehouses' || asset.location_type==='warehouse')).length,
+    unverified:registered.filter(asset=>asset.condition==='unverified').length,
+    imported:matched.length-registered.length
   };
+}
+
+function locationMetrics(counts) {
+  return `<div class="stage-metrics">
+    <div class="stage-section"><small>Перевірені</small><strong>${counts.verified}</strong></div>
+    <div class="stage-section"><small>Не перевірені</small><strong>${counts.unverified}</strong></div>
+    <div class="stage-section"><small>За джерелом Excel</small><strong>${counts.imported}</strong></div></div>`;
+}
+
+function renderCatalogLocations() {
+  app.innerHTML=`<h1>${locationSections[locationTab].title}</h1><div class="stage-segments" role="group" aria-label="Місця">
+    ${Object.entries(locationSections).map(([table,section])=>`<button type="button" data-location-tab="${table}"
+      aria-pressed="${locationTab===table}">${section.title}</button>`).join('')}</div>
+    <input type="search" id="locations-search" aria-label="Пошук шоу або складу" placeholder="Пошук за назвою">
+    <p id="location-load" class="catalog-status" aria-live="polite"></p><div id="catalog-locations" class="catalog-location-list"></div>`;
+  const root=app.querySelector('#catalog-locations');
+  const search=app.querySelector('#locations-search');
+  const update=()=>{
+    const query=search.value.trim().toLocaleLowerCase('uk');
+    root.replaceChildren();
+    for(const entry of refs[locationTab]||[]) {
+      if(!entry.name.toLocaleLowerCase('uk').includes(query)) continue;
+      const counts=locationCounts(locationTab,entry.id);
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='card catalog-location-card stage-tile';
+      button.innerHTML=`<strong>${esc(entry.name)}</strong><span aria-hidden="true">›</span>
+        <small>${counts.verified} перевірено · ${counts.unverified} не перевірено${counts.imported?` · ${counts.imported} за джерелом`:''}</small>`;
+      button.onclick=()=>{
+        selectedLocation={table:locationTab,entry};
+        go('location-detail');
+      };
+      root.append(button);
+    }
+    if(!root.children.length) root.textContent='Немає доступних записів за цим пошуком.';
+  };
+  for(const button of app.querySelectorAll('[data-location-tab]')) button.onclick=()=>{
+    locationTab=button.dataset.locationTab;
+    renderCatalogLocations();
+  };
+  search.oninput=update;
   update();
   fetchImportedCatalog(app.querySelector('#location-load'),update);
+}
+
+async function renderLocationDetail() {
+  const {table,entry}=selectedLocation;
+  const section=locationSections[table];
+  const show=table==='shows';
+  app.innerHTML=`<button class="back" type="button" id="location-back">← ${section.title}</button>
+    <h1>${esc(entry.name)}</h1><div id="location-information" aria-live="polite"></div>
+    <div id="location-summary"></div><div class="stage-task-actions">
+      <button class="primary" type="button" id="location-collection">Переглянути майно</button>
+    </div><p id="location-catalog-load" class="catalog-status"></p>`;
+  app.querySelector('#location-back').onclick=()=>go('shows');
+  app.querySelector('#location-collection').onclick=()=>{
+    catalog.query='';
+    for(const [field] of catalogFields) catalog[field]='';
+    catalog[section.filter]=entry.id;
+    catalogVisible=36;
+    go('catalog');
+  };
+  const summary=app.querySelector('#location-summary');
+  const update=()=>{summary.innerHTML=locationMetrics(locationCounts(table,entry.id));};
+  update();
+  fetchImportedCatalog(app.querySelector('#location-catalog-load'),update);
+  const info=app.querySelector('#location-information');
+  try {
+    const data=await take(db.from(table).select(show?'description,status,cover_url':'description,address,is_active')
+      .eq('id',entry.id).maybeSingle());
+    if(!info.isConnected || !data) return;
+    const states={active:'Активне',planned:'Заплановане',archived:'Архівне',completed:'Завершене'};
+    info.innerHTML=`<section class="stage-section">
+      ${show && states[data.status] ? `<span class="stage-pill" data-tone="${data.status==='active'?'done':''}">${states[data.status]}</span>` : ''}
+      ${!show && data.address ? `<p>${esc(data.address)}</p>` : ''}
+      ${data.description ? `<p>${esc(data.description)}</p>` : ''}</section>`;
+    if(show && data.cover_url) {
+      let url;
+      try { url=new URL(data.cover_url,location.href); } catch { return; }
+      if(url.protocol!=='https:') return;
+      const image=document.createElement('img');
+      image.className='stage-photo-cover';
+      image.alt='';
+      image.referrerPolicy='no-referrer';
+      image.onerror=()=>image.remove();
+      image.src=url.href;
+      info.firstElementChild.prepend(image);
+    }
+  } catch(error) {
+    if(info.isConnected) info.textContent='Не вдалося завантажити деталі.';
+  }
 }
