@@ -34,9 +34,15 @@ function fixture() {
     };
     return chain;
   }
+  const rpcResults={
+    has_permission:true,stage_list_reservations:{reservations:[]},stage_import_catalog_page:[],
+    stage_list_stock:{can_transfer:true,approved:[],outstanding:[]},
+    stage_warehouse_inventory:{can_create:true,sessions:[],items:[]},
+    stage_list_repairs:{can_report:true,repairs:[]}
+  };
   window.supabase={createClient:()=>({
     auth:{getSession:async()=>({data:{session:{user:{id,email:'fixture@example.invalid'}}}})},
-    rpc:async name=>({data:name==='has_permission'?true:name==='stage_list_reservations'?{reservations:[]}:name==='stage_import_catalog_page'?[]:false}),
+    rpc:async name=>({data:rpcResults[name]??false}),
     from,
     storage:{from:()=>({
       list:async()=>({data:files}),
@@ -85,6 +91,18 @@ async function test() {
       await page.getByText('Сценічна 1',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Переглянути майно'}).click();
       await page.getByRole('button',{name:'Склад: Тестовий склад'}).waitFor();
+      await page.getByText('Майно та склад',{exact:true}).click();
+      await page.getByRole('button',{name:'Складські операції'}).click();
+      await page.getByRole('button',{name:'Видача, отримання, повернення та переміщення'}).click();
+      await page.getByRole('button',{name:'Перемістити між складами'}).click();
+      await page.getByRole('dialog').getByText('Підтвердити переміщення між складами').waitFor();
+      await page.getByRole('button',{name:'Скасувати'}).click();
+      await page.evaluate(()=>go('operations'));
+      await page.getByRole('button',{name:'Інвентаризація'}).click();
+      await page.getByRole('button',{name:'Почати облік'}).waitFor();
+      await page.evaluate(()=>go('operations'));
+      await page.getByRole('button',{name:'Ремонти'}).click();
+      await page.getByRole('button',{name:'Створити заявку'}).waitFor();
 
       await page.getByRole('navigation').getByRole('button',{name:'Профіль'}).click();
       await page.getByText('Реквізитор',{exact:true}).waitFor();

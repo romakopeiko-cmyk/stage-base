@@ -313,6 +313,7 @@ function renderCatalog() {
       <button type="button" data-clear-filter="${key}" hidden>×</button></div>`).join('')}</div>
     <details class="card catalog-overview"><summary>Майно та склад</summary><div id="catalog-metrics" class="catalog-metrics"></div>
       <button type="button" onclick="go('reservations')">Бронювання</button>
+      <button type="button" onclick="go('operations')">Складські операції</button>
       <button type="button" onclick="go('shows')">Шоу та склади</button>
       ${intakeRole()?'<button type="button" onclick="go(\'import-intake\')">Майно потребує уточнення</button>':''}</details>
     <div class="catalog-result-bar"><p id="livecount" aria-live="polite"></p>

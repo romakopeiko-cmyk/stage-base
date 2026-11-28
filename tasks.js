@@ -17,7 +17,7 @@ async function readTasks() {
   const items = [];
   for (let start = 0; ; start += 100) {
     const batch = await take(db.from('stage_tasks')
-      .select('id,owner_id,title,description,priority,status,starts_at,due_at,updated_at')
+      .select('id,owner_id,inspection_id,title,description,priority,status,starts_at,due_at,updated_at')
       .order('due_at', { nullsFirst: false }).order('id').range(start, start + 99));
     items.push(...batch);
     if (batch.length < 100) return items;
@@ -46,7 +46,7 @@ function taskCard(task, draggable = false) {
     </span>`;
   open.onclick = () => showTaskCard(task);
   card.append(open);
-  if (draggable) {
+  if (draggable && !task.inspection_id) {
     card.draggable = true;
     card.ondragstart = event => {
       event.dataTransfer.effectAllowed = 'move';
@@ -169,7 +169,7 @@ async function renderTasks() {
           section.ondrop = async event => {
             event.preventDefault();
             const task = tasks.find(item => String(item.id) === event.dataTransfer.getData('application/x-stage-task'));
-            if (!task || task.status === status) return;
+            if (!task || task.inspection_id || task.status === status) return;
             try { await saveTask(task, { status }); } catch (error) { fail(error); }
             if (page === 'tasks') await renderTasks();
           };
@@ -223,9 +223,10 @@ function showTaskCard(task) {
     <div class="stage-section stage-task-assignee"><div><small>Виконавець</small>
       <div>${task.owner_id === me.id ? esc(me.full_name) : '—'}</div></div></div>
     <div data-task-details></div><div data-task-files></div><details class="stage-section"><summary>Історія змін</summary><div data-task-history aria-live="polite">Завантаження…</div></details>
+    ${task.inspection_id ? '<p class="notice">Строк і статус оновлюються під час перевірки майна.</p>' : ''}
     <div class="stage-task-actions">
-      ${task.owner_id === me.id ? '<button type="button" data-task-edit>Редагувати</button>' : ''}
-      ${task.owner_id === me.id && task.status !== 'done' ? '<button type="button" class="primary" data-task-done>Завершити</button>' : ''}
+      ${task.owner_id === me.id && !task.inspection_id ? '<button type="button" data-task-edit>Редагувати</button>' : ''}
+      ${task.owner_id === me.id && !task.inspection_id && task.status !== 'done' ? '<button type="button" class="primary" data-task-done>Завершити</button>' : ''}
     </div>`;
   modal.setAttribute('aria-labelledby','work-task-title');
   const panel = modal.querySelector('[data-task-history]');
@@ -599,7 +600,7 @@ function renderTaskCalendar(container, tasks, { full = false, bookings = [] } = 
     cell.ondrop = async event => {
       event.preventDefault();
       const task = tasks.find(item => String(item.id) === event.dataTransfer.getData('application/x-stage-task'));
-      if (!task || (!task.starts_at && !task.due_at)) return;
+      if (!task || task.inspection_id || (!task.starts_at && !task.due_at)) return;
       const original = new Date(task.starts_at || task.due_at);
       const dateIndex = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
       const change = dateIndex(day) - dateIndex(original);
