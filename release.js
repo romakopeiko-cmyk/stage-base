@@ -1,6 +1,6 @@
 'use strict';
 
-const stageRelease = '2.2.3';
+const stageRelease = '2.2.4';
 
 function startReleaseUpdates() {
   if (!('serviceWorker' in navigator)) return;

@@ -93,30 +93,31 @@ function selectImportPackage() {
 }
 
 function resolveImportItem(item) {
+  const sourceType=item.tracking_type||item.tracking_hint;
+  const sourceQty=item.quantity??item.quantity_hint;
+  const qty=/^\d+(\.\d{1,3})?$/.test(String(sourceQty??''))?sourceQty:'';
   const types = Object.entries(importTypeLabels).map(([value, label]) =>
-    `<option value="${value}">${label}</option>`).join('');
-  form('Уточнити позицію', `
+    `<option value="${value}" ${sourceType===value?'selected':''}>${label}</option>`).join('');
+  form('Підготувати картку до фізичної перевірки', `
     <p>${esc(item.name)} · ${esc(item.inventory_number)}</p>
-    <label>Підтверджений склад<select name="warehouse" required>${optionIds('warehouses')}</select></label>
-    ${item.fromCatalog ? `<p>Шоу за джерелом — ${esc(item.show_hint ?? 'потребує уточнення')}</p>
-      <label>Підтверджене шоу<select name="show">${optionIds('shows')}</select></label>` : ''}
+    <p>Відомі значення заповнено за джерелом. Перевірте їх перед збереженням.</p>
+    <label>Підтверджений склад<select name="warehouse" required>${optionIds('warehouses',item.warehouse_id)}</select></label>
+    <label>Підтверджене шоу<select name="show">${optionIds('shows',item.show_id)}</select></label>
     <label>Тип обліку<select name="type" required><option value="">Оберіть тип</option>${types}</select></label>
-    <label>Кількість<input name="quantity" type="number" min="0.001" step="any" required></label>
-    ${field('unit', 'Одиниця виміру')}`,
+    <label>Кількість<input name="quantity" type="number" min="0.001" step="0.001" value="${esc(qty)}" required></label>
+    <label>Одиниця виміру<input name="unit" value="${esc(item.unit??'')}" required></label>
+    <label><input type="checkbox" required style="width:auto"> Підтверджую склад, кількість і тип обліку</label>`,
   async data => {
     try {
-      await take(db.rpc(item.fromCatalog ? 'stage_resolve_catalog_import' : 'stage_resolve_import_item', {
-        p_item: item.id, p_warehouse: data.get('warehouse'), p_type: data.get('type'),
-        p_quantity: data.get('quantity'), p_unit: data.get('unit'),
-        ...(item.fromCatalog ? {p_show:data.get('show') || null} : {})
+      const created=await take(db.rpc('stage_resolve_catalog_import', {
+        p_item:item.id,p_warehouse:data.get('warehouse'),p_type:data.get('type'),
+        p_quantity:data.get('quantity'),p_unit:data.get('unit'),p_show:data.get('show')||null
       }));
       await loadLive();
+      active=records.find(row=>row.id===created);
+      page=active?'detail':'catalog';
       toast('Картка готова до фізичної перевірки');
-      if (item.fromCatalog) go('catalog');
       return true;
-    } catch (error) {
-      fail(error);
-      return false;
-    }
+    }catch(error){fail(error);return false;}
   });
 }
