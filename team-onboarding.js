@@ -18,7 +18,20 @@ async function renderTeamOnboarding() {
     button.className='full';
     button.textContent='Права доступу';
     button.onclick=()=>editCatalogMember(member,data);
-    entry.append(button);
+    if (!member.admin) entry.append(button);
+    if (member.active && ['creative_producer','executive_producer'].includes(roleCode())) {
+      const change=document.createElement('button');
+      change.className='full';
+      change.textContent=member.admin?'Відкликати адміністративний доступ':'Надати адміністративний доступ';
+      change.onclick=()=>form(change.textContent,`<p>${esc(member.name)}</p>`,async()=>{
+        try {
+          await take(db.rpc('stage_v1_set_catalog_admin',{p_member:member.id,p_admin:!member.admin}));
+          await renderTeamOnboarding();
+          return true;
+        } catch(error) {fail(error);return false;}
+      });
+      entry.append(change);
+    }
     app.append(entry);
   }
   const labels = { pending:'Очікує прийняття',accepted:'Прийнято',expired:'Прострочено',cancelled:'Відкликано' };

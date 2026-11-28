@@ -10,7 +10,6 @@ as $$
     select 1 from public.profiles p join public.roles r on r.id=p.role_id
     join public.permissions pm on pm.code=p_code
     where p.id=p_inviter and p.is_active and p.is_admin
-      and r.code in ('executive_producer','creative_producer')
       and coalesce((
         select u.is_allowed from public.user_permissions u
         where u.user_id=p.id and u.permission_id=pm.id and (u.expires_at is null or u.expires_at>now())
@@ -86,9 +85,17 @@ begin
       and stage_operations.invitation_access(invite.invited_by,p.code),invite.invited_by
     from public.permissions p;
   insert into public.user_show_access(user_id,show_id,granted_by)
-    select actor,s.id,invite.invited_by from public.shows s where (invite.onboarding->'shows') ? s.id::text;
+    select actor,s.id,invite.invited_by from public.shows s where (invite.onboarding->'shows') ? s.id::text
+      and exists(select 1 from public.profiles p join public.roles r on r.id=p.role_id
+        where p.id=invite.invited_by and p.is_active and
+          (r.code in ('executive_producer','creative_producer','director','finance_director','warehouse_manager')
+           or exists(select 1 from public.user_show_access scope where scope.user_id=p.id and scope.show_id=s.id)));
   insert into public.user_warehouse_access(user_id,warehouse_id,granted_by)
-    select actor,w.id,invite.invited_by from public.warehouses w where (invite.onboarding->'warehouses') ? w.id::text;
+    select actor,w.id,invite.invited_by from public.warehouses w where (invite.onboarding->'warehouses') ? w.id::text
+      and exists(select 1 from public.profiles p join public.roles r on r.id=p.role_id
+        where p.id=invite.invited_by and p.is_active and
+          (r.code in ('executive_producer','creative_producer','director','finance_director','warehouse_manager')
+           or exists(select 1 from public.user_warehouse_access scope where scope.user_id=p.id and scope.warehouse_id=w.id)));
   update public.user_invitations set status='accepted',accepted_at=now() where id=invite.id;
   return true;
 end;

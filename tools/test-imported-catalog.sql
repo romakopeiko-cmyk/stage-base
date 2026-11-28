@@ -31,9 +31,8 @@ end;
 $$;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000002003';
 do $$ begin
-  perform public.stage_import_catalog_page();
-  raise exception 'Unauthorized intake visibility';
-exception when insufficient_privilege then null; end $$;
+  if jsonb_array_length(public.stage_import_catalog_page())<>0 then raise exception 'Restricted actor saw ambiguous warehouse'; end if;
+end $$;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000002002';
 do $$
 declare item bigint:=(public.stage_import_catalog_page()->0->>'import_id')::bigint;

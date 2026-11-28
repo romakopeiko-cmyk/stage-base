@@ -36,6 +36,17 @@ select 'asset-photos',id::text||'/fixture-photo' from public.assets where invent
 insert into public.asset_photos(asset_id,storage_path)
 select id,id::text||'/fixture-photo' from public.assets where inventory_number='CAT-FIXTURE';
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000003001';
+select public.stage_v1_set_catalog_admin('00000000-0000-4000-8000-000000003002',true);
+set local request.jwt.claim.sub='00000000-0000-4000-8000-000000003002';
+do $$ begin
+  perform public.stage_v1_invitation_options();
+  begin
+    perform public.stage_v1_set_catalog_admin('00000000-0000-4000-8000-000000003001',false);
+    raise exception 'Delegated administrator changed protected leadership';
+  exception when insufficient_privilege then null; end;
+end $$;
+set local request.jwt.claim.sub='00000000-0000-4000-8000-000000003001';
+select public.stage_v1_set_catalog_admin('00000000-0000-4000-8000-000000003002',false);
 select public.stage_v1_save_catalog_member('00000000-0000-4000-8000-000000003002','Комірник',false,
  array['assets.view'],'{}','{}');
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000003002';
@@ -45,6 +56,6 @@ do $$ begin
 end $$;
 reset role;
 do $$ begin
-  if not exists(select 1 from public.audit_log where action_type='team_access_changed') then raise exception 'Missing audit'; end if;
+  if not exists(select 1 from public.audit_log where action_type='team_access_changed') or (select count(*) from public.audit_log where action_type='team_admin_changed')<>2 then raise exception 'Missing audit'; end if;
 end $$;
 rollback;
