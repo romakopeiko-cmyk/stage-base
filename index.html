@@ -168,7 +168,7 @@ dialog{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-ins
   dialog.task-editor[open]{position:fixed;inset:var(--editor-top,0px) 0 auto;margin:0;width:100%;max-width:none;height:var(--editor-height,100dvh);max-height:none;border-radius:0;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));scroll-padding:20px;overflow:auto}
   .task-editor form,.task-editor label{min-width:0;max-width:100%}
 }
-</style><header><div class="brandlock"><svg class="mascot" viewBox="0 0 64 70" aria-hidden="true"><path fill="#ffd600" d="M12 49C-2 39 0 13 16 7c13-5 23 3 24 15 14-7 26 4 23 18-3 17-24 31-39 27-9-2-14-9-12-18Z"/><g fill="#1a1a1a"><circle cx="17" cy="23" r="2.8"/><circle cx="26" cy="22" r="2.8"/><circle cx="43" cy="34" r="2.8"/><circle cx="52" cy="34" r="2.8"/></g></svg><div class="brandwords">STAGE BASE<small>by Stage Show Company</small></div></div><button onclick="go('notifications')" aria-label="Сповіщення"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18h16l-2-4V9a6 6 0 00-12 0v5zM10 21h4"/></svg></button></header><main id="app"></main><nav><button onclick="go('tasks')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 1.5 1.5L8 5m2 1h10M4 12l1.5 1.5L8 11m2 1h10M4 18l1.5 1.5L8 17m2 1h10"/></svg></b>Завдання</button><button onclick="go('catalog')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></b>Каталог</button><button class="scan" onclick="go('lookup')" aria-label="Сканувати QR або знайти за номером"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h3v3H8zm6 0h2v2h-2zm-6 6h3v3H8zm6 0h3v3h-3z"/></svg></button><button onclick="go('shows')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 9l17-5-1-3L2 6zM7 5l3 3m4-5 3 3"/></svg></b>Шоу</button><button onclick="go('profile')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2z"/></svg></b>Профіль</button></nav><dialog id="modal"></dialog><div id="toast"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="./labels.js?v=2.2.2"></script><script src="./reservations.js?v=2.2.2"></script><script src="./import-xlsx.js?v=2.2.2"></script><script src="./import-intake.js?v=2.2.2"></script><script src="./team-onboarding.js"></script><script src="./tasks.js?v=2.2.2"></script><script src="./release.js?v=2.2.3"></script><script>
+</style><link rel="stylesheet" href="./catalog.css?v=2.2.4"><header><div class="brandlock"><svg class="mascot" viewBox="0 0 64 70" aria-hidden="true"><path fill="#ffd600" d="M12 49C-2 39 0 13 16 7c13-5 23 3 24 15 14-7 26 4 23 18-3 17-24 31-39 27-9-2-14-9-12-18Z"/><g fill="#1a1a1a"><circle cx="17" cy="23" r="2.8"/><circle cx="26" cy="22" r="2.8"/><circle cx="43" cy="34" r="2.8"/><circle cx="52" cy="34" r="2.8"/></g></svg><div class="brandwords">STAGE BASE<small>by Stage Show Company</small></div></div><button onclick="go('notifications')" aria-label="Сповіщення"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18h16l-2-4V9a6 6 0 00-12 0v5zM10 21h4"/></svg></button></header><main id="app"></main><nav><button onclick="go('tasks')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 1.5 1.5L8 5m2 1h10M4 12l1.5 1.5L8 11m2 1h10M4 18l1.5 1.5L8 17m2 1h10"/></svg></b>Завдання</button><button onclick="go('catalog')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></b>Каталог</button><button class="scan" onclick="go('lookup')" aria-label="Сканувати QR або знайти за номером"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h3v3H8zm6 0h2v2h-2zm-6 6h3v3H8zm6 0h3v3h-3z"/></svg></button><button onclick="go('shows')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 9l17-5-1-3L2 6zM7 5l3 3m4-5 3 3"/></svg></b>Шоу</button><button onclick="go('profile')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2z"/></svg></b>Профіль</button></nav><dialog id="modal"></dialog><div id="toast"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="./labels.js?v=2.2.2"></script><script src="./reservations.js?v=2.2.2"></script><script src="./import-xlsx.js?v=2.2.2"></script><script src="./import-intake.js?v=2.2.4"></script><script src="./catalog.js?v=2.2.4"></script><script src="./asset-detail.js?v=2.2.4"></script><script src="./team-onboarding.js"></script><script src="./tasks.js?v=2.2.2"></script><script src="./release.js?v=2.2.4"></script><script>
 const paths={"home": "<path d=\"M3 10l9-7 9 7v11h-6v-7H9v7H3z\"/>", "catalog": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/>", "lookup": "<path d=\"M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h3v3H8zm6 0h2v2h-2zm-6 6h3v3H8zm6 0h3v3h-3z\"/>", "shows": "<rect x=\"3\" y=\"9\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M3 9l17-5-1-3L2 6zM7 5l3 3m4-5 3 3\"/>", "profile": "<circle cx=\"12\" cy=\"7\" r=\"4\"/><path d=\"M4 21v-2a8 8 0 0116 0v2z\"/>", "box": "<path d=\"M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10\"/>", "layers": "<path d=\"M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5\"/>", "calendar": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M7 2v6m10-6v6M3 11h18\"/>", "tool": "<path d=\"M14 6l4 4 4-4a7 7 0 01-9 9l-7 7-4-4 7-7a7 7 0 019-9z\"/>", "bell": "<path d=\"M4 18h16l-2-4V9a6 6 0 00-12 0v5zM10 21h4\"/>", "plus": "<path d=\"M12 4v16M4 12h16\"/>"};function ico(n){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[n]||paths.box}</svg>`} ;
 let page = 'login';
 const app = document.querySelector('#app');
@@ -180,7 +180,11 @@ const mascotMarkup="<svg class=\"mascot\" viewBox=\"0 0 64 70\" aria-hidden=\"tr
 Object.assign(paths,{search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>',lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',return:'<path d="M9 4 4 9l5 5M4 9h10a7 7 0 0 1 0 14"/>',transfer:'<path d="M3 7h17l-4-4m4 4-4 4M21 17H4l4-4m-4 4 4 4"/>',clipboard:'<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M9 12h6m-6 4h6"/>',back:'<path d="m15 5-7 7 7 7"/>',share:'<path d="M12 15V2m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'});
 const db=window.supabase.createClient('https://xyjbhmoeczfzxplfvjtu.supabase.co','sb_publishable_Yvy5cX8y1l36-QZ4oeT_Jw_smCIkb1A');
 let me=null, refs={}, records=[], active=null, busy=false;
-const catalog = { query: '', category: '', show: '', warehouse: '', condition: '', layout: 'gallery' };
+const catalog = { query: '', category: '', show: '', warehouse: '', condition: '', sort:'name', layout:catalogLayoutPreference() };
+Object.assign(paths,{
+ filter:'<path d="M3 6h18M6 12h12m-9 6h6"/>',
+ list:'<path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/>'
+});
 const conditions = ['unverified', 'excellent', 'good', 'fair', 'damaged', 'unusable'];
 const take=async p=>{const {data,error}=await p;if(error)throw error;return data};
 const fail=e=>toast(e.message||'Помилка з’єднання');
@@ -199,152 +203,28 @@ async function loadLive(){
  catch(error) { if(error.code!=='PGRST202') throw error; }
  const p=await take(db.from('profiles').select('id,full_name,role_id,is_admin').eq('id',session.user.id).single());
  const role=await take(db.from('roles').select('id,code,name').eq('id',p.role_id).single());me={...p,role,email:session.user.email};
- const codes=['assets.view','assets.create','assets.edit','assets.photos','assets.documents'];
+ const codes=['assets.view','assets.create','assets.edit','assets.photos','assets.documents','inspections.perform'];
  const values=await Promise.all(codes.map(permission_code=>take(db.rpc('has_permission',{permission_code}))));
  me.catalogPermissions=Object.fromEntries(codes.map((code,i)=>[code,values[i]]));
  if (accepted) queueMicrotask(()=>toast('Профіль створено. Встановіть пароль у профілі.'));
  const tables=['categories','shows','warehouses'];await Promise.all(tables.map(async t=>refs[t]=await take(db.from(t).select('id,name').order('name'))));
- records=[];for(let i=0;;i+=500){const rows=await take(db.from('assets').select('id,inventory_number,qr_code,name,description,category_id,show_id,warehouse_id,condition,location_type,tracking_type,quantity,unit,color,material,width_cm,height_cm,depth_cm,weight_kg,tags,notes,is_marketing_asset,is_archived,inspection_due_at').eq('is_archived',false).order('id').range(i,i+499));records.push(...rows);if(rows.length<500)break}
+ importedCatalog=[];
+ catalogPhotoUrls.clear();
+ records=[];for(let i=0;;i+=500){const rows=await take(db.from('assets').select('id,inventory_number,qr_code,name,description,category_id,show_id,warehouse_id,condition,location_type,tracking_type,quantity,unit,color,material,width_cm,height_cm,depth_cm,weight_kg,tags,notes,disassembled_dimensions,completeness,created_at,updated_at,is_marketing_asset,is_archived,inspection_due_at').eq('is_archived',false).order('id').range(i,i+499));records.push(...rows);if(rows.length<500)break}
 }
 async function loginLive(e){e.preventDefault();if(busy)return;busy=true;const b=e.target.querySelector('button[type=submit]');b.disabled=true;try{await take(db.auth.signInWithPassword({email:e.target.email.value.trim(),password:e.target.password.value}));await loadLive();go('tasks')}catch(e){me=null;await db.auth.signOut();fail(e)}finally{busy=false;b.disabled=false}}
 function changeOwnPassword(){form('Зміна пароля','<label>Новий пароль<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><label>Повторіть пароль<input name="confirm" type="password" autocomplete="new-password" minlength="12" required></label>',async d=>{if(d.get('password')!==d.get('confirm')){toast('Паролі не збігаються');return false}try{await take(db.auth.updateUser({password:d.get('password')}));toast('Пароль змінено');return true}catch(e){fail(e);return false}})}
-async function logoutLive(){stopCamera();await db.auth.signOut();me=null;records=[];refs={};active=null;Object.assign(catalog,{query:'',category:'',show:'',warehouse:'',condition:'',layout:'gallery'});go('login')}
-function liveCard(a){return '<article class="card asset" onclick="liveDetail(\''+safeId(a.id)+'\')"><div class="photo"><span class="placeholder">'+ico('box')+'</span></div><h3>'+esc(a.name)+'</h3><small>'+esc(a.inventory_number)+' · '+esc(locationOf(a))+'</small><br><span class="badge warn">'+esc(cond(a.condition))+'</span></article>'}
-let importedCatalog = [];
-let catalogVisible = 100;
-const canSeeImportedCatalog = () => me?.catalogPermissions?.['assets.view'] === true;
-function liveResults() {
- const query = catalog.query.trim().toLocaleLowerCase('uk');
- const results = [...records,...importedCatalog].filter(asset => {
-  const searchable = [asset.name, asset.inventory_number, asset.qr_code, asset.material, asset.color, asset.show_hint, asset.warehouse_hint, asset.category_hint, ...(asset.tags || [])];
-  return searchable.join(' ').toLocaleLowerCase('uk').includes(query) &&
-   (!catalog.category || asset.category_id === catalog.category) &&
-   (!catalog.show || asset.show_id === catalog.show) &&
-   (!catalog.warehouse || asset.warehouse_id === catalog.warehouse) &&
-   (!catalog.condition || asset.condition === catalog.condition);
- });
- const container = document.querySelector('#liveresults');
- const gallery = catalog.layout === 'gallery';
- container.className = gallery ? 'grid catalog' : 'catalog-list';
- document.querySelector('#livecount').textContent = results.length + ' позицій';
- container.innerHTML = results.slice(0,catalogVisible).map(asset => asset.import_id ?
-  `<button type="button" class="card full" data-import-id="${Number(asset.import_id)}">
-    <strong>${esc(asset.name)}</strong><br><small>${esc(asset.inventory_number)} · ${esc(asset.quantity ?? 'Кількість невідома')} ${esc(asset.unit ?? '')}</small>
-    <br><span class="badge warn">Не перевірено</span></button>` : gallery ? liveCard(asset) : `
-  <button type="button" class="card full" onclick="liveDetail('${safeId(asset.id)}')">
-   <strong>${esc(asset.name)}</strong><br>
-   <small>${esc(asset.inventory_number)} · ${esc(locationOf(asset))}</small><br>
-   <span class="badge warn">${esc(cond(asset.condition))}</span>
-  </button>`).join('') || '<p>Немає майна за цими параметрами.</p>';
- for (const button of container.querySelectorAll('[data-import-id]')) {
-   button.onclick = () => openImportedCatalogCard(Number(button.dataset.importId));
- }
- if (results.length>catalogVisible) {
-   const more=document.createElement('button');
-   more.className='full';
-   more.textContent='Показати ще';
-   more.onclick=()=>{catalogVisible+=100;liveResults();};
-   container.append(more);
- }
-}
-
-function catalogFilter(key, value) {
- catalog[key] = value;
- catalogVisible=100;
- liveResults();
-}
-
-async function loadImportedCatalog(target) {
- try {
-   const rows=[];
-   let cursor=0;
-   for (;;) {
-     const batch=await take(db.rpc('stage_import_catalog_page',{p_after:cursor}));
-     if (!target.isConnected) return;
-     rows.push(...batch);
-     if (batch.length<250) break;
-     const next=Number(batch.at(-1).import_id);
-     if (!Number.isSafeInteger(next) || next<=cursor) throw Error('Некоректна сторінка каталогу');
-     cursor=next;
-   }
-   importedCatalog=rows.map(row=>({...row, condition:'unverified'}));
-   target.textContent='';
-   liveResults();
- } catch (error) {
-   if (target.isConnected) target.textContent='Імпортовані позиції тимчасово недоступні.';
- }
-}
-function openImportedCatalogCard(id) {
- const row=importedCatalog.find(item=>Number(item.import_id)===id);
- if (!row) return;
- page='detail';
- document.body.dataset.page='detail';
- app.innerHTML=`<button class="back" onclick="go('catalog')">← Каталог</button>
-  <h1>${esc(row.name)}</h1><p>${esc(row.inventory_number)} · Не перевірено</p>
-  ${[['Кількість',row.quantity],['Одиниця',row.unit],['Тип обліку',importTypeLabels[row.tracking_type]],
-    ['Категорія за джерелом',row.category_hint],['Шоу за джерелом',row.show_hint],
-    ['Склад за джерелом',row.warehouse_hint],['Опис',row.description],['Примітка',row.notes]]
-    .map(([label,value])=>`<p><strong>${label}</strong><br>${esc(value ?? 'Потребує уточнення')}</p>`).join('')}`;
- if (createOK()) {
-   const button=document.createElement('button');
-   button.className='full';
-   button.textContent='Уточнити для фізичної перевірки';
-   button.onclick=()=>resolveImportItem({...row,id:row.import_id,fromCatalog:true});
-   app.append(button);
- }
- scrollTo(0,0);
-}
-function renderCatalog() {
- importedCatalog=[];
- catalogVisible=100;
- const selectRefs = (key, table, label) =>
-  `<label>${label}<select onchange="catalogFilter('${key}',this.value)">
-   ${optionIds(table, catalog[key]).replace('>—<', '>Усі<')}
-  </select></label>`;
- app.innerHTML = `
-  <h1>Каталог майна</h1>
-  <details class="card catalog-overview">
-   <summary>Майно та склад</summary>
-   <div class="grid">${[
-     ['Усього майна',records.length],
-     ['На складах',records.filter(asset=>asset.location_type==='warehouse').length],
-     ['Не перевірено',records.filter(asset=>asset.condition==='unverified').length],
-     ['Пошкоджено',records.filter(asset=>asset.condition==='damaged').length]
-   ].map(([label,value])=>`<div class="card metric"><small>${label}</small><strong>${value}</strong></div>`).join('')}</div>
-   <button class="full" onclick="go('reservations')">Бронювання</button>
-   <button class="full" onclick="go('shows')">Шоу та склади</button>
-   ${intakeRole()?`<button class="full" onclick="go('import-intake')">Майно потребує уточнення</button>`:''}
-  </details>
-  <label>Пошук<input type="search" placeholder="Назва, номер, матеріал, тег"
-   value="${esc(catalog.query)}" oninput="catalogFilter('query',this.value)"></label>
-  ${selectRefs('category', 'categories', 'Категорія')}
-  ${selectRefs('show', 'shows', 'Шоу')}
-  ${selectRefs('warehouse', 'warehouses', 'Склад')}
-  <label>Стан<select onchange="catalogFilter('condition',this.value)">
-   <option value="">Усі</option>
-   ${conditions.map(value => `<option value="${value}" ${value === catalog.condition ? 'selected' : ''}>${cond(value)}</option>`).join('')}
-  </select></label>
-  <label>Вигляд<select onchange="catalogFilter('layout',this.value)">
-   <option value="gallery">Галерея</option>
-   <option value="list" ${catalog.layout === 'list' ? 'selected' : ''}>Список</option>
-  </select></label>
-  ${createOK() ? '<button class="primary full" onclick="liveForm()">＋ Додати майно</button>' : ''}
-  <p id="import-catalog-status" aria-live="polite"></p><p id="livecount" aria-live="polite"></p><div id="liveresults"></div>`;
- liveResults();
- if (canSeeImportedCatalog()) {
-   const status=document.querySelector('#import-catalog-status');
-   status.textContent='Завантаження імпортованих позицій…';
-   loadImportedCatalog(status);
- }
-}
+async function logoutLive(){stopCamera();await db.auth.signOut();me=null;records=[];importedCatalog=[];catalogPhotoUrls.clear();refs={};active=null;catalogScroll=0;returnToCatalog=false;catalogVisible=36;Object.assign(catalog,{query:'',category:'',show:'',warehouse:'',condition:'',sort:'name',layout:catalogLayoutPreference()});go('login')}
 function liveDetail(id){active=records.find(a=>a.id===id);if(active)go('detail')}
-function liveForm(a){const f=(n,l,type='text')=>'<label>'+l+'<input name="'+n+'" type="'+type+'" '+(type==='number'?'min="0" step="any"':'')+' value="'+esc(a?.[n]??'')+'"></label>';form(a?'Редагування':'Нове майно',(a?'':f('inventory_number','Інвентарний номер (обов’язково)'))+f('name','Назва (обов’язково)')+f('description','Опис')+'<label>Категорія<select name="category_id">'+optionIds('categories',a?.category_id)+'</select></label>'+(a?'':'<label>Шоу<select name="show_id">'+optionIds('shows')+'</select></label><label>Склад<select name="warehouse_id" required>'+optionIds('warehouses',null,false)+'</select></label>')+ (a?'':'<label>Тип обліку<select name="tracking_type"><option value="individual">Окремий предмет</option><option value="set">Комплект</option><option value="consumable">Витратний матеріал</option></select></label><label>Кількість<input type="number" name="quantity" min="0.001" step="any" value="1" required></label><label>Одиниця вимірювання<input name="unit" value="шт." required></label>')+f('color','Колір')+f('material','Матеріал')+f('width_cm','Ширина, см','number')+f('height_cm','Висота, см','number')+f('depth_cm','Глибина, см','number')+f('weight_kg','Вага, кг','number')+f('notes','Коментар'),async d=>{if(busy)return false;busy=true;try{const v=Object.fromEntries(d);if(!v.name.trim()||(!a&&!v.inventory_number.trim()))throw Error('Заповніть назву та номер');for(const k of ['width_cm','height_cm','depth_cm','weight_kg'])v[k]=v[k]===''?null:Number(v[k]);v.category_id=v.category_id||null;if(!a){v.quantity=Number(v.quantity);if(v.tracking_type!=='consumable'&&v.quantity!==1)throw Error('Окремі предмети та комплекти обліковуються по одному');v.show_id=v.show_id||null;v.original_show_id=v.show_id;const row=await take(db.from('assets').insert(v).select('id').single());await loadLive();active=records.find(x=>x.id===row.id)}else{await take(db.from('assets').update(v).eq('id',a.id).select('id').single());await loadLive();active=records.find(x=>x.id===a.id)}page='detail';toast('Збережено в базі')}catch(e){fail(e);return false}finally{busy=false}})}
+function liveForm(a){const f=(n,l,type='text')=>'<label>'+l+'<input name="'+n+'" type="'+type+'" '+(type==='number'?'min="0" step="any"':'')+' value="'+esc(a?.[n]??'')+'"></label>';form(a?'Редагування':'Нове майно',(a?'':f('inventory_number','Інвентарний номер (обов’язково)'))+f('name','Назва (обов’язково)')+f('description','Опис')+'<label>Категорія<select name="category_id">'+optionIds('categories',a?.category_id)+'</select></label>'+(a?'':'<label>Шоу<select name="show_id">'+optionIds('shows')+'</select></label><label>Склад<select name="warehouse_id" required>'+optionIds('warehouses',null,false)+'</select></label>')+ (a?'':'<label>Тип обліку<select name="tracking_type"><option value="individual">Окремий предмет</option><option value="set">Комплект</option><option value="consumable">Витратний матеріал</option></select></label><label>Кількість<input type="number" name="quantity" min="0.001" step="any" value="1" required></label><label>Одиниця вимірювання<input name="unit" value="шт." required></label>')+f('color','Колір')+f('material','Матеріал')+f('width_cm','Ширина, см','number')+f('height_cm','Висота, см','number')+f('depth_cm','Глибина, см','number')+f('weight_kg','Вага, кг','number')+f('disassembled_dimensions','Габарити в розібраному вигляді')+
+ '<label>Теги через кому<input name="tags" value="'+esc(a?.tags?.join(', ')??'')+'"></label>'+
+ f('notes','Коментар'),async d=>{if(busy)return false;busy=true;try{const v=Object.fromEntries(d);v.tags=v.tags.split(',').map(tag=>tag.trim()).filter(Boolean);if(!v.name.trim()||(!a&&!v.inventory_number.trim()))throw Error('Заповніть назву та номер');for(const k of ['width_cm','height_cm','depth_cm','weight_kg'])v[k]=v[k]===''?null:Number(v[k]);v.category_id=v.category_id||null;if(!a){v.quantity=Number(v.quantity);if(v.tracking_type!=='consumable'&&v.quantity!==1)throw Error('Окремі предмети та комплекти обліковуються по одному');v.show_id=v.show_id||null;v.original_show_id=v.show_id;const row=await take(db.from('assets').insert(v).select('id').single());await loadLive();active=records.find(x=>x.id===row.id)}else{await take(db.from('assets').update(v).eq('id',a.id).select('id').single());await loadLive();active=records.find(x=>x.id===a.id)}page='detail';toast('Збережено в базі')}catch(e){fail(e);return false}finally{busy=false}})}
 async function liveFiles(id){try{const [photos,docs]=await Promise.all([take(db.from('asset_photos').select('id,storage_path,created_at').eq('asset_id',id).order('created_at',{ascending:false})),take(db.from('asset_documents').select('id,name,storage_path').eq('asset_id',id))]);if(active?.id!==id||page!=='detail')return;const el=document.querySelector('#livefiles');el.innerHTML='<h2>Фото</h2><div class="grid" id="livephotos"></div><h2>Документи</h2><div id="livedocs"></div>';if(me.catalogPermissions['assets.photos'])el.insertAdjacentHTML('beforeend',`<label>Додати фото<input type="file" accept="image/*" onchange="liveUpload(this,'asset-photos')"></label>`);if(me.catalogPermissions['assets.documents'])el.insertAdjacentHTML('beforeend',`<label>Додати документ<input type="file" onchange="liveUpload(this,'asset-documents')"></label>`);for(const p of photos){const u=await take(db.storage.from('asset-photos').createSignedUrl(p.storage_path,300));if(active?.id!==id||page!=='detail')return;document.querySelector('#livephotos').insertAdjacentHTML('beforeend','<div class="photo"><img src="'+esc(u.signedUrl)+'" alt="Фото реквізиту"></div>')}for(const d of docs){const u=await take(db.storage.from('asset-documents').createSignedUrl(d.storage_path,300));if(active?.id!==id||page!=='detail')return;document.querySelector('#livedocs').insertAdjacentHTML('beforeend','<p><a target="_blank" rel="noopener" href="'+esc(u.signedUrl)+'">'+esc(d.name)+'</a></p>')}}catch(e){fail(e)}}
-async function liveUpload(input,bucket){const f=input.files[0],id=active?.id;if(!f||!id||busy)return;busy=true;input.disabled=true;try{const path=id+'/'+crypto.randomUUID();await take(db.storage.from(bucket).upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false}));const photo=bucket==='asset-photos';const row=photo?{asset_id:id,storage_path:path}:{asset_id:id,storage_path:path,name:f.name,file_size:f.size,mime_type:f.type};await take(db.from(photo?'asset_photos':'asset_documents').insert(row));toast('Файл збережено');await liveFiles(id)}catch(e){fail(e)}finally{busy=false;input.disabled=false;input.value=''}}
+async function liveUpload(input,bucket){const f=input.files[0],id=active?.id;if(!f||!id||busy)return;busy=true;input.disabled=true;try{const path=id+'/'+crypto.randomUUID();await take(db.storage.from(bucket).upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false}));const photo=bucket==='asset-photos';const row=photo?{asset_id:id,storage_path:path}:{asset_id:id,storage_path:path,name:f.name,file_size:f.size,mime_type:f.type};await take(db.from(photo?'asset_photos':'asset_documents').insert(row));if(photo)catalogPhotoUrls.delete(id);toast('Файл збережено');await liveFiles(id)}catch(e){fail(e)}finally{busy=false;input.disabled=false;input.value=''}}
 function render(){document.body.dataset.page=page;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick')==="go('"+page+"')"));if(!me){document.body.dataset.page='login';app.innerHTML='<section class="loginpage"><div class="loginbrand">'+mascotMarkup+'<strong>STAGE<br>BASE</strong><p>by Stage Show Company</p></div><form class="loginform" onsubmit="loginLive(event)"><h1>Вхід у систему</h1><div class="loginfield">'+ico('mail')+'<input name="email" type="email" placeholder="Email" autocomplete="username" required></div><div class="loginfield">'+ico('lock')+'<input name="password" type="password" placeholder="Пароль" autocomplete="current-password" required></div><button class="primary" type="submit">Увійти</button><p class="demohint">Доступ лише для запрошених працівників.</p></form></section>';return}
 if(page==='catalog'){renderCatalog();return}
-if(page==='detail'&&active){const a=active;app.innerHTML='<button class="back" onclick="go(\'catalog\')">← Каталог</button><h1>'+esc(a.name)+'</h1><small>'+esc(a.inventory_number)+'</small><div class="card">'+[['Категорія',nameOf('categories',a.category_id)],['Шоу',nameOf('shows',a.show_id)],['Місце',locationOf(a)],['Стан',cond(a.condition)],['Кількість',a.quantity+' '+a.unit],['Матеріал',a.material],['Колір',a.color],['Габарити, см',[a.width_cm,a.depth_cm,a.height_cm].join(' × ')],['QR-код',a.qr_code],['Опис',a.description],['Коментар',a.notes],['Дедлайн перевірки',a.inspection_due_at?new Date(a.inspection_due_at).toLocaleDateString('uk-UA'):'—']].map(([k,v])=>'<div class="line"><small>'+k+'</small><br><b>'+esc(v||'—')+'</b></div>').join('')+'</div>'+(editOK()?'<button class="primary full" onclick="liveForm(active)">Редагувати</button>':'')+'<div id="livefiles"></div><div id="liveextra"></div>';if(a.qr_code){const labelButton=document.createElement('button');labelButton.textContent='Друк QR-етикетки';labelButton.className='full';labelButton.onclick=()=>printAssetLabel(a).catch(fail);app.querySelector('h1').after(labelButton)};liveFiles(a.id);liveExtra(a.id);return}
-if(page==='shows'){app.innerHTML='<h1>Шоу та склади</h1>'+['shows','warehouses'].map(t=>'<h2>'+(t==='shows'?'Шоу':'Склади')+'</h2>'+refs[t].map(x=>'<div class="card line"><b>'+esc(x.name)+'</b><p>'+records.filter(a=>a[t==='shows'?'show_id':'warehouse_id']===x.id).length+' позицій</p></div>').join('')).join('');return}
+if(page==='detail'&&active){renderAssetDetail(active);return}
+if(page==='shows'){renderCatalogLocations();return}
 if(page==='reservations'){renderReservations();return}
 if(page==='tasks'){renderTasks();return}
 if(page==='import-intake'){renderImportIntake();return}
@@ -431,7 +311,7 @@ async function renderInbox() {
  await loadMore();
 }
 
-async function liveExtra(id){try{const a=records.find(x=>x.id===id);const [parts,checks,history]=await Promise.all([take(db.from('asset_components').select('id,name,quantity,condition').eq('asset_id',id)),take(db.from('inspections').select('id,status,deadline_at,inspection_type').eq('asset_id',id)),take(db.from('audit_log').select('id,actor_name,description,created_at').eq('asset_id',id).order('created_at',{ascending:false}).limit(100))]);if(page!=='detail'||active?.id!==id)return;const el=document.querySelector('#liveextra');el.innerHTML=(a.tracking_type==='set'?'<h2>Складові комплекту</h2>'+parts.map(p=>'<div class="line">'+esc(p.name)+' · '+esc(p.quantity)+' шт. · '+esc(cond(p.condition))+'</div>').join('')+(editOK()&&a.condition==='unverified'?'<button class="full" onclick="livePart()">＋ Додати складову</button>':''):'')+'<h2>Перевірки</h2>'+checks.map(i=>'<div class="line">'+esc(i.status==='completed'?'Завершено':new Date(i.deadline_at)<new Date()?'Строк прострочено':'Очікує перевірки')+' · '+esc(new Date(i.deadline_at).toLocaleDateString('uk-UA'))+'</div>').join('')+(createOK()&&checks.some(i=>i.status!=='completed')?'<button class="primary full" id="finish-inspection">Завершити перевірку</button>':'')+'<h2>Історія</h2>'+history.map(h=>'<div class="line">'+esc(h.description)+'<br><small>'+esc(h.actor_name)+' · '+esc(new Date(h.created_at).toLocaleString('uk-UA'))+'</small></div>').join('');
+async function liveExtra(id){try{const a=records.find(x=>x.id===id);const [parts,checks,history]=await Promise.all([take(db.from('asset_components').select('id,name,quantity,condition').eq('asset_id',id)),take(db.from('inspections').select('id,status,deadline_at,inspection_type').eq('asset_id',id)),take(db.from('audit_log').select('id,actor_name,description,created_at').eq('asset_id',id).order('created_at',{ascending:false}).limit(100))]);if(page!=='detail'||active?.id!==id)return;const el=document.querySelector('#liveextra');el.innerHTML=(a.tracking_type==='set'?'<h2>Складові комплекту</h2>'+parts.map(p=>'<div class="line">'+esc(p.name)+' · '+esc(p.quantity)+' шт. · '+esc(cond(p.condition))+'</div>').join('')+(editOK()&&a.condition==='unverified'?'<button class="full" onclick="livePart()">＋ Додати складову</button>':''):'')+'<h2>Перевірки</h2>'+checks.map(i=>'<div class="line">'+esc(i.status==='completed'?'Завершено':new Date(i.deadline_at)<new Date()?'Строк прострочено':'Очікує перевірки')+' · '+esc(new Date(i.deadline_at).toLocaleDateString('uk-UA'))+'</div>').join('')+(me.catalogPermissions['inspections.perform']&&checks.some(i=>i.status!=='completed')?'<button class="primary full" id="finish-inspection">Завершити перевірку</button>':'')+'<h2>Історія</h2>'+history.map(h=>'<div class="line">'+esc(h.description)+'<br><small>'+esc(h.actor_name)+' · '+esc(new Date(h.created_at).toLocaleString('uk-UA'))+'</small></div>').join('');
  const finish=el.querySelector('#finish-inspection');
  if(finish)finish.onclick=()=>liveInspect(parts);
  if(roleCode()==='executive_producer'&&checks.some(i=>i.status!=='completed')){
