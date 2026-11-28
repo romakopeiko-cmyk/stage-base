@@ -7,6 +7,7 @@ function fixture() {
   const id='00000000-0000-4000-8000-000000000061';
   const show='00000000-0000-4000-8000-000000000062';
   const store='00000000-0000-4000-8000-000000000063';
+  const worker='00000000-0000-4000-8000-000000000064';
   const profile={id,full_name:'Тестовий працівник',job_title:'Реквізитор',role_id:'staff',is_admin:false};
   const rows={
     profiles:[profile],roles:[{code:'employee',name:'Працівник'}],
@@ -38,11 +39,23 @@ function fixture() {
     has_permission:true,stage_list_reservations:{reservations:[]},stage_import_catalog_page:[],
     stage_list_stock:{can_transfer:true,approved:[],outstanding:[]},
     stage_warehouse_inventory:{can_create:true,sessions:[],items:[]},
-    stage_list_repairs:{can_report:true,repairs:[]}
+    stage_list_repairs:{can_report:true,repairs:[]},stage_team_task_people:[{id:worker,name:'Виконавець'}],
+    stage_task_assignee_names:[{task_id:42,name:'Виконавець'}]
   };
   window.supabase={createClient:()=>({
     auth:{getSession:async()=>({data:{session:{user:{id,email:'fixture@example.invalid'}}}})},
-    rpc:async name=>({data:rpcResults[name]??false}),
+    rpc:async (name,options)=>{
+      if(name==='stage_team_task_assign'){
+        rows.stage_tasks.push({id:42,title:options.p_title,owner_id:worker,assigned_by:id,
+          show_id:show,priority:'medium',status:'review'});
+        return {data:42};
+      }
+      if(name==='stage_decide_team_task'){
+        rows.stage_tasks.find(task=>task.id===options.p_task).status='done';
+        return {data:null};
+      }
+      return {data:rpcResults[name]??false};
+    },
     from,
     storage:{from:()=>({
       list:async()=>({data:files}),
@@ -79,6 +92,16 @@ async function test() {
       await card.waitFor({state:'hidden'});
       await page.getByRole('button',{name:'Виконані',exact:true}).click();
       await page.getByRole('main').getByText('Підготувати декорації',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Призначити завдання'}).click();
+      await page.getByRole('dialog').locator('select[name=show]').selectOption({label:'Тестове шоу'});
+      await page.getByRole('dialog').locator('select[name=person]').selectOption({label:'Виконавець'});
+      await page.getByRole('dialog').getByLabel('Назва',{exact:true}).fill('Командне завдання');
+      await page.getByRole('dialog').getByRole('button',{name:'Зберегти'}).click();
+      await page.getByRole('main').getByText('Командне завдання',{exact:true}).click();
+      await page.getByRole('dialog',{name:'Командне завдання'}).getByRole('button',{name:'Перевірити результат'}).click();
+      await page.getByRole('dialog').getByRole('button',{name:'Зберегти'}).click();
+      await page.getByRole('button',{name:'Виконані',exact:true}).click();
+      await page.getByRole('main').getByText('Командне завдання',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Календар',exact:true}).click();
       await page.getByRole('button',{name:'Місяць',exact:true}).click();
 
