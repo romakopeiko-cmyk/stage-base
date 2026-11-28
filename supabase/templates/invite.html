@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="uk">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Запрошення до Stage Base</title></head>
+<body style="margin:0;background:#f4f4f4;color:#171717;font-family:Arial,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f4f4">
+    <tr><td align="center" style="padding:24px 12px">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:560px;background:#ffffff">
+        <tr><td style="background:#171717;color:#ffffff;padding:24px">
+          <img src="https://romakopeiko-cmyk.github.io/stage-base/icons/stage-base-192.png" width="44" height="44" alt="Stage Base" style="vertical-align:middle;margin-right:10px;border:0">
+          <span style="font-weight:bold;font-size:19px;vertical-align:middle">STAGE BASE</span>
+          <p style="margin:8px 0 0;color:#ffffff;font-size:13px">by Stage Show Company</p>
+        </td></tr>
+        <tr><td style="padding:24px;font-size:16px;line-height:1.5">
+          <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25">Запрошення до Stage Base</h1>
+          {{ with .Data.full_name }}<p style="margin:0 0 12px">Вітаємо, {{ . }}!</p>{{ end }}
+          <p style="margin:0 0 20px">Вас запросили до Stage Base — робочого простору Stage Show Company для обліку реквізиту та роботи команди.</p>
+          <p style="margin:0 0 20px"><a href="{{ .ConfirmationURL }}" style="background:#ffd600;color:#171717;display:inline-block;padding:13px 18px;border-radius:6px;font-weight:bold;text-decoration:none">Прийняти запрошення</a></p>
+          <p style="margin:0;color:#424242;font-size:14px">Відкрийте посилання, створіть пароль і увійдіть зі своєю електронною адресою. Якщо ви не очікували на запрошення, проігноруйте цей лист.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>
