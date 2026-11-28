@@ -14,8 +14,8 @@ function renderAssetDetail(a) {
     ['QR-код',a.qr_code],['Строк перевірки',a.inspection_due_at?new Date(a.inspection_due_at).toLocaleDateString('uk-UA'):'']
   ];
   app.innerHTML=`<button class="back" type="button" id="asset-back">← Каталог</button>
-    <h1 class="asset-detail-title">${esc(a.name)}</h1>
-    <p>${esc(a.inventory_number)} · <span class="badge warn">${esc(cond(a.condition))}</span></p>
+    <h1 class="asset-detail-title">${esc(displayAssetName(a))}</h1>
+    <p>${esc(a.inventory_number)} · ${catalogConditionBadge(a.condition)}</p>
     <div id="asset-detail-toolbar" class="asset-detail-toolbar"></div>
     ${imported?'<div class="notice">Дані джерела потребують фізичної перевірки.</div>':''}
     <div id="livefiles"></div>

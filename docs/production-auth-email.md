@@ -6,16 +6,16 @@
 
 ## Шаблони
 
-У розділі **Authentication → Email → Templates** задайте тему і вставте відповідний HTML.
+На сторінці [Email Templates у Production](https://supabase.com/dashboard/project/xyjbhmoeczfzxplfvjtu/auth/templates) задайте тему і вставте відповідний HTML.
 
 | Шаблон | Тема | Файл |
 | --- | --- | --- |
 | Invite user | Запрошення до Stage Base | [invite.html](../supabase/templates/invite.html) |
 | Reset password | Відновлення пароля Stage Base | [recovery.html](../supabase/templates/recovery.html) |
 
-Якщо Dashboard вимагає власного SMTP, використайте сервер компанії або окремо погодженого постачальника. У **Authentication → Email → SMTP Settings** увімкніть **Enable custom SMTP** та введіть **Sender email**, **Sender name** (Stage Base by Stage Show Company), **Host**, **Port**, **Username** і **Password** із параметрів постачальника. Використовуйте підтверджену адресу відправника. Секрет SMTP зберігається лише в налаштуваннях Supabase. Вимкніть переписування посилань поштовим провайдером, щоб одноразові посилання Supabase доходили без змін.
+Якщо Dashboard вимагає власного SMTP, використайте сервер компанії або окремо погодженого постачальника. На сторінці [SMTP Settings у Production](https://supabase.com/dashboard/project/xyjbhmoeczfzxplfvjtu/auth/smtp) увімкніть **Enable custom SMTP** та введіть **Sender email**, **Sender name** (Stage Base by Stage Show Company), **Host**, **Port**, **Username** і **Password** із параметрів постачальника. Використовуйте підтверджену адресу відправника. Секрет SMTP зберігається лише в налаштуваннях Supabase. Вимкніть переписування посилань поштовим провайдером, щоб одноразові посилання Supabase доходили без змін.
 
-Спочатку перевірте перенаправлення на чинному способі надсилання. Після налаштування SMTP перевірте обидва шаблони на контрольній адресі, яку ви маєте право використовувати.
+Стандартний SMTP Supabase обмежує доставку адресами учасників команди проєкту. Власний SMTP дає змогу надсилати запрошення працівникам поза командою Supabase. Спочатку перевірте перенаправлення на чинному способі надсилання. Після налаштування SMTP перевірте обидва шаблони на контрольній адресі, яку ви маєте право використовувати.
 
 [Налаштування SMTP Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
 
