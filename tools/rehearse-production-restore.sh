@@ -4,6 +4,7 @@ umask 077
 
 container=${STAGE_RESTORE_CONTAINER:-stage-restore-test}
 expected=${STAGE_EXPECTED_IMPORT_COUNT:-1063}
+restore_role=${STAGE_RESTORE_DB_ROLE:-supabase_admin}
 source=${1:-}
 if [[ $# != 1 || "$source" != '-' && ! -r "$source" || ! "$expected" =~ ^[0-9]+$ ]]; then
   printf 'Usage: %s decrypted-pg_dump-file (or - to read decrypted bytes from stdin)\n' "$0" >&2
@@ -11,6 +12,11 @@ if [[ $# != 1 || "$source" != '-' && ! -r "$source" || ! "$expected" =~ ^[0-9]+$
 fi
 if [[ "$(docker inspect --type container --format '{{.State.Running}}:{{.HostConfig.NetworkMode}}' "$container")" != 'true:none' ]]; then
   printf 'Expected a running restore container with Docker network mode none.\n' >&2
+  exit 2
+fi
+
+if [[ "$restore_role" != supabase_admin && "$restore_role" != postgres ]]; then
+  printf 'Expected a local Supabase restore role: supabase_admin or postgres.\n' >&2
   exit 2
 fi
 
@@ -46,7 +52,7 @@ fi
 ' sh "$scratch"
 "${runner[@]}" createdb -h /var/run/postgresql -U postgres -T template0 "$db"
 printf 'Disposable database: %s\n' "$db"
-"${runner[@]}" pg_restore -h /var/run/postgresql -U postgres -d "$db" \
+"${runner[@]}" pg_restore -h /var/run/postgresql -U "$restore_role" -d "$db" \
   --exit-on-error --single-transaction --use-list "$scratch/restore.list" "$scratch/dump"
 
 "${psql[@]}" -d "$db" -Atq -v expected="$expected" <<'SQL'
