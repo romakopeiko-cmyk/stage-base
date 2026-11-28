@@ -252,8 +252,10 @@ function liveResults() {
   if(!container) return;
   const query=catalog.query.trim().toLocaleLowerCase('uk');
   const matching=catalogRows().map(asset=>({asset,name:displayAssetName(asset)})).filter(({asset:a,name})=>{
-    const searchable=[name,a.name,a.inventory_number,a.qr_code,a.material,a.color,a.show_hint,a.warehouse_hint,a.category_hint,...(a.tags||[])];
-    return searchable.join(' ').toLocaleLowerCase('uk').includes(query)
+    const searchable=[name,a.name,a.description,a.inventory_number,a.qr_code,a.material,a.color,
+      a.show_hint,a.warehouse_hint,a.category_hint,...(a.tags||[])].join(' ').toLocaleLowerCase('uk');
+    return searchable.includes(query) && (!aiSearchTerms.length ||
+      aiSearchTerms.some(term=>searchable.includes(term.toLocaleLowerCase('uk'))))
       && (!catalog.category || a.category_id===catalog.category)
       && (!catalog.show || a.show_id===catalog.show)
       && (!catalog.warehouse || a.warehouse_id===catalog.warehouse)
@@ -307,6 +309,8 @@ function renderCatalog() {
     <div class="catalog-title"><h1>Каталог майна</h1>${createOK()?'<button class="primary catalog-add" id="catalog-add" aria-label="Додати майно">＋ <span>Додати</span></button>':''}</div>
     <div class="catalog-search"><input type="search" aria-label="Пошук майна" placeholder="Назва, номер, тег" value="${esc(catalog.query)}">
       <button type="button" id="catalog-filters" aria-haspopup="dialog">${ico('filter')} Фільтри <span id="catalog-filter-count" hidden></span></button></div>
+    <div class="stage-segments"><button type="button" id="catalog-ai" hidden>Пошук з AI</button>
+      ${aiSearchTerms.length?'<button type="button" id="clear-ai-search">Скинути AI-пошук</button>':''}</div>
     <div class="catalog-quick" aria-label="Швидкі фільтри">${catalogFields.map(([key])=>`<div class="catalog-quick-group">
       <button type="button" data-quick-filter="${key}" aria-haspopup="dialog">
         <span class="catalog-quick-value"></span><span aria-hidden="true">⌄</span></button>
@@ -322,10 +326,21 @@ function renderCatalog() {
       <button type="button" data-catalog-layout="gallery" aria-label="Сітка">${ico('catalog')}</button>
       <button type="button" data-catalog-layout="list" aria-label="Список">${ico('list')}</button></div></div>
     <p id="import-catalog-status" class="catalog-status" aria-live="polite"></p><div id="liveresults"></div>`;
+  const assistant=app.querySelector('#catalog-ai');
+  assistant.onclick=openCatalogAssistant;
+  checkCatalogAssistant(assistant);
+  const clearAssistant=app.querySelector('#clear-ai-search');
+  if(clearAssistant) clearAssistant.onclick=()=>{aiSearchTerms=[];renderCatalog();};
   const add=app.querySelector('#catalog-add');
   if(add) add.onclick=()=>liveForm();
   app.querySelector('#catalog-filters').onclick=()=>showCatalogFilters();
-  app.querySelector('input[type=search]').oninput=e=>applyCatalogFilters({query:e.target.value});
+  app.querySelector('input[type=search]').oninput=e=>{
+    if(aiSearchTerms.length) {
+      aiSearchTerms=[];
+      clearAssistant?.remove();
+    }
+    applyCatalogFilters({query:e.target.value});
+  };
   app.querySelector('#catalog-sort').onclick=()=>openCatalogChooser('sort');
   for(const button of app.querySelectorAll('[data-quick-filter]')) button.onclick=()=>openCatalogChooser(button.dataset.quickFilter);
   for(const button of app.querySelectorAll('[data-clear-filter]')) button.onclick=()=>{
