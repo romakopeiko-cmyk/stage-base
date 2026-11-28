@@ -93,8 +93,8 @@ async function test() {
       await page.getByRole('button',{name:'Виконані',exact:true}).click();
       await page.getByRole('main').getByText('Підготувати декорації',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Призначити завдання'}).click();
-      await page.getByRole('dialog').getByLabel('Шоу',{exact:true}).selectOption({label:'Тестове шоу'});
-      await page.getByRole('dialog').getByLabel('Виконавець',{exact:true}).selectOption({label:'Виконавець'});
+      await page.getByRole('dialog').locator('select[name=show]').selectOption({label:'Тестове шоу'});
+      await page.getByRole('dialog').locator('select[name=person]').selectOption({label:'Виконавець'});
       await page.getByRole('dialog').getByLabel('Назва',{exact:true}).fill('Командне завдання');
       await page.getByRole('dialog').getByRole('button',{name:'Зберегти'}).click();
       await page.getByRole('main').getByText('Командне завдання',{exact:true}).click();
