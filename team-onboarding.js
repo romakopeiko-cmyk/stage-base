@@ -84,16 +84,26 @@ async function renderTeamOnboarding() {
   app.innerHTML = `<button type="button" class="back" id="team-onboard-back">‹ Профіль</button><h1>Команда</h1>
     <div class="team-toolbar"><button type="button" class="primary" id="team-add">Запросити працівника</button>
     <button type="button" id="team-invitations">Запрошення <span class="team-count">${pending}</span></button></div>
-    <h2>Працівники</h2><section id="team-members"></section>
+    <h2>Працівники</h2>
+    <input type="search" id="team-search" aria-label="Пошук працівника" placeholder="Ім’я, посада або пошта">
+    <div class="stage-segments" role="group" aria-label="Статус працівника">
+    <button type="button" data-team-filter="all" aria-pressed="true">Усі</button>
+    <button type="button" data-team-filter="active" aria-pressed="false">Активні</button>
+    <button type="button" data-team-filter="inactive" aria-pressed="false">Деактивовані</button></div>
+    <section id="team-members"></section><p class="team-note" id="team-empty" hidden>Працівників не знайдено.</p>
     <section id="invitation-list"><h2>Запрошення</h2></section>`;
   app.querySelector('#team-onboard-back').onclick = () => go('profile');
   app.querySelector('#team-add').onclick = () => onboardingForm(data);
   app.querySelector('#team-invitations').onclick = () => app.querySelector('#invitation-list').scrollIntoView();
   const memberList = app.querySelector('#team-members');
-  if (!members.length) memberList.innerHTML = '<p class="team-note">Поки що немає працівників для керування.</p>';
+  const search = app.querySelector('#team-search');
+  const statusButtons = [...app.querySelectorAll('[data-team-filter]')];
+  let filter='all';
   for (const member of members) {
     const entry = document.createElement('article');
     entry.className = 'card team-entry';
+    entry.dataset.active=String(member.active);
+    entry.dataset.search=[member.name,member.email,member.job].join(' ').toLocaleLowerCase('uk');
     entry.innerHTML = `<div><strong>${esc(member.name)}</strong>${member.job?'<p>'+esc(member.job)+'</p>':''}
       <p>${esc(member.email)}</p><p class="team-note">${member.active?'Активний':'Деактивований'}${member.admin?' · Системний адміністратор':''}</p></div>
       <div class="team-actions"></div>`;
@@ -110,6 +120,20 @@ async function renderTeamOnboarding() {
     }
     memberList.append(entry);
   }
+  const updateMembers=()=>{
+    const query=search.value.trim().toLocaleLowerCase('uk');
+    let shown=0;
+    for (const entry of memberList.children) {
+      entry.hidden=!entry.dataset.search.includes(query)
+        || (filter!=='all' && (entry.dataset.active==='true')!==(filter==='active'));
+      if (!entry.hidden) shown++;
+    }
+    app.querySelector('#team-empty').hidden=shown!==0;
+    statusButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.teamFilter===filter)));
+  };
+  search.oninput=updateMembers;
+  for (const button of statusButtons) button.onclick=()=>{filter=button.dataset.teamFilter;updateMembers();};
+  updateMembers();
   const invitationList = app.querySelector('#invitation-list');
   if (!data.invitations.length) invitationList.insertAdjacentHTML('beforeend','<p class="team-note">Поки що немає запрошень.</p>');
   const labels = {pending:'Очікує прийняття',accepted:'Прийнято',expired:'Прострочено',cancelled:'Відкликано'};

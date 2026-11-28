@@ -28,12 +28,14 @@ function stopCamera() {
   cameraSession.stream?.getTracks().forEach(track => track.stop());
   cameraSession.video.srcObject = null;
   cameraSession.video.hidden = true;
+  if (cameraSession.frameBox) cameraSession.frameBox.hidden = true;
   cameraSession.toggle.textContent = 'Увімкнути камеру';
   cameraSession = null;
 }
 
 async function scanCamera(video, toggle, status, onCode) {
-  const session = { video, toggle };
+  const frameBox=video.closest('.stage-scan-frame');
+  const session = { video, toggle, frameBox };
   cameraSession = session;
   toggle.textContent = 'Зупинити камеру';
   status.textContent = 'Підключення камери…';
@@ -62,6 +64,7 @@ async function scanCamera(video, toggle, status, onCode) {
 
     video.srcObject = stream;
     video.hidden = false;
+    if (frameBox) frameBox.hidden = false;
     await video.play();
     if (cameraSession !== session) return;
     status.textContent = 'Наведіть камеру на QR-код.';
@@ -100,10 +103,12 @@ async function scanCamera(video, toggle, status, onCode) {
 
 function renderLookup(container, onCode) {
   stopCamera();
+  const branded=document.documentElement.classList.contains('stage-brand');
   container.innerHTML = `
-    <h1>Пошук за QR або номером</h1>
+    <h1>${branded?'Сканер QR-кодів':'Пошук за QR або номером'}</h1>
     <button class="primary full" id="camera-toggle" type="button">Увімкнути камеру</button>
-    <video id="qr-camera" playsinline muted hidden style="width:100%;max-height:50vh"></video>
+    <div class="stage-scan-frame" hidden><video id="qr-camera" playsinline muted hidden style="width:100%;max-height:50vh"></video>
+      <span class="stage-scan-guide" aria-hidden="true"></span></div>
     <p id="camera-status" role="status"></p>
     <form id="asset-lookup">
       <label>Інвентарний номер або QR<input name="code" required autocomplete="off"></label>
