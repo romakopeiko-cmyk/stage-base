@@ -23,11 +23,11 @@ Deno.serve(async request => {
   const backend = new URL(base);
   const production = backend.origin === 'https://xyjbhmoeczfzxplfvjtu.supabase.co';
   const liveRedirect = origin + '/stage-base/';
-  const productionEnabled = production && staging && Deno.env.get('STAGE_INVITATION_REDIRECT_URL') === liveRedirect;
+  const productionEnabled = production && staging;
   const compatibleBackend = staging
     ? productionEnabled || backend.origin === 'https://cnkwvrxlvvtmfiubtyks.supabase.co'
     : backend.protocol === 'http:' && (['127.0.0.1','localhost','kong'].includes(backend.hostname) || backend.hostname.startsWith('supabase_kong_'));
-  if (!compatibleBackend) return respond(403,'Сервер не є погодженим тестовим середовищем.');
+  if (!compatibleBackend) return respond(403,'Адреса сервера не відповідає цьому застосунку.');
   try {
     const {email,name,phone,job,actions,shows,warehouses} = await request.json();
     const userHeaders = {Authorization:authorization,apikey:anon,'Content-Type':'application/json'};
