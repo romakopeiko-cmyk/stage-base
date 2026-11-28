@@ -6,11 +6,19 @@ const taskStatuses = {
 };
 const taskPriorities = { critical: 'Критичний', high: 'Високий', medium: 'Середній', low: 'Низький' };
 const taskDate = value => value ? new Date(value).toLocaleString('uk-UA') : '';
+const taskTimeLabel = value => {
+  const date=new Date(value);
+  const now=new Date();
+  const tomorrow=dateShift(now,1);
+  const day=date.toDateString()===now.toDateString()?'Сьогодні':date.toDateString()===tomorrow.toDateString()?'Завтра':
+    date.toLocaleDateString('uk-UA',{day:'numeric',month:'short'});
+  return day+', '+date.toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
+};
 const taskNumber = id => 'SB-' + String(id).padStart(3, '0');
 let taskMode = 'active';
 let taskQuickFilter = 'all';
 let taskBoardScroll = 0;
-let calendarMode = 'week';
+let calendarMode = document.documentElement.classList.contains('stage-brand') ? 'month' : 'week';
 let calendarDate = new Date();
 
 async function readTasks() {
@@ -35,15 +43,15 @@ function taskCard(task, draggable = false) {
   card.dataset.status = task.status;
   const open = document.createElement('button');
   open.className = 'task-card-open';
-  const initials = (me?.full_name || '').trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('');
-  open.innerHTML = `<span class="task-card-id"><small>${esc(taskNumber(task.id))}</small>
-    ${initials ? `<span class="task-avatar" title="${esc(me.full_name)}" aria-label="${esc(me.full_name)}">${esc(initials)}</span>` : ''}</span><strong>${esc(task.title)}</strong>
+  const initials = (task.owner_id===me?.id ? me.full_name||'' : '').trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('');
+  open.innerHTML = `<span class="task-card-mark" aria-hidden="true">${task.status==='done'?ico('check'):''}</span>
+    <span class="task-card-body"><span class="task-card-id"><small>${esc(taskNumber(task.id))}</small>
+    <span class="task-status">${esc(taskStatuses[task.status])}</span></span><strong>${esc(task.title)}</strong>
     <span class="task-card-meta">
-      <span class="task-status">${esc(taskStatuses[task.status])}</span>
-      <span>${esc(taskPriorities[task.priority])}</span>
-      ${task.due_at ? `<span>${esc(taskDate(task.due_at))}</span>` : ''}
+      <span>${ico('flag')}${esc(taskPriorities[task.priority])}</span>
+      ${task.due_at ? `<span>${ico('calendar')}${esc(taskTimeLabel(task.due_at))}</span>` : ''}
       ${taskOverdue(task) ? '<span class="task-overdue">Прострочено</span>' : ''}
-    </span>`;
+    </span></span>${initials?`<span class="task-avatar" aria-label="${esc(me.full_name)}">${esc(initials)}</span>`:''}`;
   open.onclick = () => showTaskCard(task);
   card.append(open);
   if (draggable) {
@@ -78,6 +86,7 @@ async function saveTask(task, values) {
 async function renderTasks() {
   const previousBoard = app.querySelector('.task-board');
   if (previousBoard) taskBoardScroll = previousBoard.scrollLeft;
+  const modeIcons = {active:'list',board:'catalog',calendar:'calendar',archive:'check'};
   const modes = { active: 'Список', board: 'Дошка', calendar: 'Календар', archive: 'Виконані' };
   const quickFilters = { all: 'Усі терміни', today: 'На сьогодні', overdue: 'Прострочені',
     soon: 'Найближчі', noDeadline: 'Без дедлайну' };
@@ -98,11 +107,10 @@ async function renderTasks() {
     }
   };
   app.innerHTML = `
-    <div class="task-heading"><h1>Завдання</h1><button class="primary" id="add-task">Нове завдання</button></div>
+    <div class="task-heading"><h1>Завдання</h1><button class="primary" id="add-task" aria-label="Нове завдання">＋ Додати</button></div>
     <div class="task-views" role="group" aria-label="Вигляд завдань">
-      ${Object.entries(modes).map(([value, label]) => `<button type="button" data-mode="${value}">${label}</button>`).join('')}
+      ${Object.entries(modes).map(([value, label]) => `<button type="button" data-mode="${value}">${ico(modeIcons[value])}${label}</button>`).join('')}
     </div>
-    ${document.documentElement.classList.contains('stage-brand')?'<div id="task-metrics" class="stage-metrics" aria-label="Підсумок завдань"></div>':''}
     <div class="task-quick" role="group" aria-label="Терміни завдань">
       ${Object.entries(quickFilters).map(([value, label]) => `<button type="button" data-quick="${value}">${label}</button>`).join('')}
     </div>
@@ -117,6 +125,7 @@ async function renderTasks() {
       </select></label>
     </div>
     </details>
+    ${document.documentElement.classList.contains('stage-brand')?'<div id="task-metrics" class="stage-metrics" aria-label="Підсумок завдань"></div>':''}
     <div id="task-results" aria-live="polite">Завантаження…</div>`;
   const results = app.querySelector('#task-results');
   const modesButtons = [...app.querySelectorAll('[data-mode]')];
@@ -141,6 +150,7 @@ async function renderTasks() {
       quickButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.quick === taskQuickFilter)));
       modesButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === taskMode)));
       results.classList.toggle('task-board', taskMode === 'board');
+      if(metrics) metrics.hidden=taskMode!=='active';
       const term = query.value.trim().toLocaleLowerCase('uk');
       const count = [term, priority.value, statusFilter.value, taskQuickFilter !== 'all'].filter(Boolean).length;
       const filterCount = app.querySelector('#task-filter-count');
@@ -214,29 +224,33 @@ function showTaskCard(task) {
   }
   const statuses = {doing:'doing',review:'waiting',done:'done',blocked:'blocked'};
   const status = `<span class="stage-pill" data-tone="${statuses[task.status] || ''}">${esc(taskStatuses[task.status] || '—')}</span>`;
-  modal.innerHTML = `<div class="stage-heading"><button type="button" data-task-close aria-label="Закрити завдання">←</button>
-    <small>${esc(taskNumber(task.id))}</small></div>
-    <section class="stage-task-hero">${status}<h1 id="work-task-title">${esc(task.title)}</h1>
+  modal.classList.add('stage-task-page');
+  const assignee=task.owner_id===me.id?me.full_name:'';
+  modal.innerHTML = `${stageInnerHeader('Закрити завдання')}
+    <section class="stage-task-hero"><div class="stage-task-meta">${status}<small>${esc(taskNumber(task.id))}</small></div>
+      <h1 id="work-task-title">${esc(task.title)}</h1>
       ${task.description ? `<p>${esc(task.description)}</p>` : ''}
-      <div class="stage-task-meta"><span>${esc(taskPriorities[task.priority] || '—')}</span>
-        ${task.due_at ? `<span>${esc(taskDate(task.due_at))}</span>` : ''}</div></section>
-    <div class="stage-section stage-task-assignee"><div><small>Виконавець</small>
-      <div>${task.owner_id === me.id ? esc(me.full_name) : '—'}</div></div></div>
-    <div data-task-details></div><div data-task-files></div><details class="stage-section"><summary>Історія змін</summary><div data-task-history aria-live="polite">Завантаження…</div></details>
+      <div class="stage-task-meta">${task.due_at ? `<span>${ico('calendar')}${esc(taskTimeLabel(task.due_at))}</span>` : ''}
+        <span data-task-priority="${esc(task.priority)}">${ico('flag')}${esc(taskPriorities[task.priority] || '—')}</span></div></section>
+    <div class="stage-section stage-task-assignment"><small>Виконавець</small>
+      <div class="stage-task-assignee"><span class="task-avatar" aria-hidden="true">${esc(stageInitials(assignee))}</span><span>${esc(assignee || '—')}</span></div></div>
+    <div data-task-details></div><div data-task-files></div><div data-task-discussion></div><details class="stage-section"><summary>Історія змін</summary><div data-task-history aria-live="polite">Завантаження…</div></details>
     <div class="stage-task-actions">
       ${task.owner_id === me.id ? '<button type="button" data-task-edit>Редагувати</button>' : ''}
       ${task.owner_id === me.id && task.status !== 'done' ? '<button type="button" class="primary" data-task-done>Завершити</button>' : ''}
     </div>`;
   modal.setAttribute('aria-labelledby','work-task-title');
   const panel = modal.querySelector('[data-task-history]');
-  const close = modal.querySelector('[data-task-close]');
-  close.onclick = () => modal.close();
   modal.addEventListener('close', () => {
-    if (!modal.open || !modal.querySelector('#work-task-title')) modal.removeAttribute('aria-labelledby');
+    if (!modal.open || !modal.querySelector('#work-task-title')) {
+      modal.classList.remove('stage-task-page');
+      modal.removeAttribute('aria-labelledby');
+    }
   }, {once:true});
   const edit = modal.querySelector('[data-task-edit]');
   if (edit) edit.onclick = () => {
     modal.close();
+    modal.classList.remove('stage-task-page');
     modal.removeAttribute('aria-labelledby');
     taskForm(task);
   };
@@ -254,7 +268,7 @@ function showTaskCard(task) {
     }
   };
   modal.showModal();
-  renderTaskWorkDetails(task,modal.querySelector('[data-task-details]'));
+  renderTaskWorkDetails(task,modal.querySelector('[data-task-details]'),modal.querySelector('[data-task-discussion]'));
   renderTaskFiles(task,modal.querySelector('[data-task-files]'));
   take(db.from('stage_task_history').select('changes,created_at').eq('task_id',task.id)
     .order('created_at',{ascending:false}).limit(30)).then(history => {
@@ -269,7 +283,7 @@ function showTaskCard(task) {
   }).catch(() => { if (panel.isConnected) panel.textContent = 'Не вдалося завантажити історію.'; });
 }
 
-async function renderTaskWorkDetails(task, root) {
+async function renderTaskWorkDetails(task, root, thread) {
   try {
     const [steps,comments]=await Promise.all([
       take(db.from('stage_task_steps').select('id,title,is_done').eq('task_id',task.id).order('id')),
@@ -278,15 +292,15 @@ async function renderTaskWorkDetails(task, root) {
     ]);
     if (!root.isConnected || !modal.open) return;
     const editable=task.owner_id===me.id;
-    const fields=editable?`<form class="stage-task-input" data-add-step><label>Новий пункт
-      <input name="content" maxlength="180" required></label><button type="submit">Додати</button></form>`:'';
-    const discussion=editable?`<form class="stage-task-input" data-add-comment><label>Написати коментар
-      <textarea name="content" maxlength="4000" required></textarea></label><button type="submit">Надіслати</button></form>`:'';
+    const fields=editable?`<details class="stage-task-add"><summary>＋ Додати пункт</summary><form class="stage-task-input" data-add-step><label>Новий пункт
+      <input name="content" maxlength="180" required></label><button type="submit">Додати</button></form></details>`:'';
+    const discussion=editable?`<details class="stage-task-add"><summary>＋ Додати коментар</summary><form class="stage-task-input" data-add-comment><label>Написати коментар
+      <textarea name="content" maxlength="4000" required></textarea></label><button type="submit">Надіслати</button></form></details>`:'';
     root.innerHTML=`<section class="stage-section">
       <div class="stage-task-meta"><strong>Прогрес</strong><small data-task-count></small></div>
       <progress class="stage-task-progress" value="0" max="1" aria-label="Виконані пункти"></progress></section>
-      <section class="stage-section"><h3>Чекліст</h3><div data-task-steps></div>${fields}</section>
-      <section class="stage-section stage-thread"><h3>Коментарі</h3>
+      <section class="stage-section"><h3>Чекліст</h3><div data-task-steps></div>${fields}</section>`;
+    thread.innerHTML=`<section class="stage-section stage-thread"><h3>Коментарі <small>(${comments.length})</small></h3>
         ${comments.map(comment=>`<article class="stage-comment"><strong>${comment.author_id===me.id?esc(me.full_name):'Учасник'}</strong>
           <small>${esc(taskDate(comment.created_at))}</small><p>${esc(comment.body)}</p></article>`).join('')||'<p>Коментарів поки немає.</p>'}
         ${discussion}</section>`;
@@ -322,7 +336,7 @@ async function renderTaskWorkDetails(task, root) {
       label.append(check,document.createTextNode(step.title));
       list.append(label);
     }
-    for (const editor of root.querySelectorAll('form')) editor.onsubmit=async event=>{
+    for (const editor of [...root.querySelectorAll('form'),...thread.querySelectorAll('form')]) editor.onsubmit=async event=>{
       event.preventDefault();
       const submit=editor.querySelector('button');
       const text=String(new FormData(editor).get('content')).trim();
@@ -333,7 +347,7 @@ async function renderTaskWorkDetails(task, root) {
         await take(db.from(step?'stage_task_steps':'stage_task_comments')
           .insert({task_id:task.id,[step?'title':'body']:text}));
         editor.reset();
-        await renderTaskWorkDetails(task,root);
+        await renderTaskWorkDetails(task,root,thread);
       } catch(error) {
         submit.disabled=false;
         fail(error);
@@ -344,8 +358,18 @@ async function renderTaskWorkDetails(task, root) {
   }
 }
 
+const stageTaskFileLimit=20*1024*1024;
+async function storeTaskFile(task,file){
+  // Keep the object key ASCII while retaining the original display filename.
+  const bytes=new TextEncoder().encode(Array.from(file.name.normalize('NFC')).slice(-140).join(''));
+  const name=btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return take(db.storage.from('stage-task-files').upload(
+    `${task.id}/${task.owner_id}/${crypto.randomUUID()}-${name}`,file,
+    {upsert:false,contentType:file.type||'application/octet-stream'}
+  ));
+}
+
 async function renderTaskFiles(task, root) {
-  const maxSize=20*1024*1024;
   const prefix=`${task.id}/${task.owner_id}`;
   const storage=db.storage.from('stage-task-files');
   root.innerHTML='<section class="stage-section"><h3>Вкладення</h3><p role="status">Завантаження…</p></section>';
@@ -355,6 +379,9 @@ async function renderTaskFiles(task, root) {
     const files=await take(storage.list(prefix,{limit:100,sortBy:{column:'created_at',order:'desc'}}));
     if (!section.isConnected || !modal.open) return;
     feedback.textContent=files.length?'':'Вкладень поки немає.';
+    const attachments=document.createElement('div');
+    attachments.className='stage-attachments';
+    section.append(attachments);
     for (const file of files) {
       let name=file.name.slice(37);
       try {
@@ -365,8 +392,8 @@ async function renderTaskFiles(task, root) {
       name=name.replace(/[/\\]/g,'_')||'Вкладення';
       const button=document.createElement('button');
       button.type='button';
-      button.className='full';
-      button.textContent=name;
+      button.className='stage-attachment';
+      button.innerHTML=`${ico('document')}<span>${esc(name)}</span>`;
       button.onclick=async()=>{
         button.disabled=true;
         try {
@@ -381,28 +408,25 @@ async function renderTaskFiles(task, root) {
         } catch(error) { fail(error); }
         finally { button.disabled=false; }
       };
-      section.append(button);
+      attachments.append(button);
     }
     if (task.owner_id!==me.id) return;
     const label=document.createElement('label');
+    label.className='stage-task-upload';
     label.textContent='Додати фото або документ';
     const input=document.createElement('input');
     input.type='file';
     input.onchange=async()=>{
       const file=input.files[0];
       if (!file || input.disabled) return;
-      if (file.size<=0 || file.size>maxSize) {
+      if (file.size<=0 || file.size>stageTaskFileLimit) {
         feedback.textContent='Оберіть непорожній файл розміром до 20 МБ.';
         return;
       }
       input.disabled=true;
       feedback.textContent='Завантаження…';
-      // Keep the object key ASCII while retaining the original display filename.
-      const bytes=new TextEncoder().encode(Array.from(file.name.normalize('NFC')).slice(-140).join(''));
-      const name=btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
       try {
-        await take(storage.upload(`${prefix}/${crypto.randomUUID()}-${name}`,file,{upsert:false,
-          contentType:file.type||'application/octet-stream'}));
+        await storeTaskFile(task,file);
         if (root.isConnected && modal.open) await renderTaskFiles(task,root);
       } catch(error) {
         feedback.textContent='Не вдалося завантажити файл. Спробуйте ще раз.';
@@ -428,20 +452,28 @@ function localDateValue(value) {
 function taskForm(task, date) {
   const options = (values, selected) => Object.entries(values).map(([key,label]) =>
     `<option value="${key}" ${selected === key ? 'selected' : ''}>${label}</option>`).join('');
-  form(task ? taskNumber(task.id) : 'Нове завдання', `
-    <label>Назва<input name="title" maxlength="180" required value="${esc(task?.title)}"></label>
-    ${task ? `<label>Статус<select name="status">${options(taskStatuses,task.status)}</select></label>` : ''}
-    <label>Опис<textarea name="description" maxlength="8000">${esc(task?.description)}</textarea></label>
+  const branded=document.documentElement.classList.contains('stage-brand');
+  form(task ? 'Редагувати завдання · '+taskNumber(task.id) : branded?'Створити завдання':'Нове завдання', `
+    <div class="task-editor-block"><label>Назва<input name="title" maxlength="180" required value="${esc(task?.title)}"></label></div>
+    <div class="task-editor-block"><label>Опис<textarea name="description" maxlength="8000">${esc(task?.description)}</textarea></label>
     <div class="task-format" role="group" aria-label="Форматування опису">
       <button type="button" data-format="bold">Жирний</button>
       <button type="button" data-format="list">Список</button>
       <button type="button" data-format="preview" aria-pressed="false">Перегляд</button>
-    </div><div class="task-description-preview" hidden></div>
-    <label>Пріоритет<select name="priority">${options(taskPriorities, task?.priority || 'medium')}</select></label>
-
-    <label>Дедлайн<input type="datetime-local" name="due" value="${localDateValue(task?.due_at)}"></label>
-    <details class="task-more" ${date ? 'open' : ''}><summary>Додаткові параметри</summary>
-    <label>Початок<input type="datetime-local" name="start" value="${localDateValue(task?.starts_at || date)}"></label></details>`,
+    </div><div class="task-description-preview" hidden></div></div>
+    <div class="task-editor-pair">
+      <div class="task-editor-block"><label>Пріоритет<select name="priority">${options(taskPriorities, task?.priority || 'medium')}</select></label></div>
+      ${task?`<div class="task-editor-block"><label>Статус<select name="status">${options(taskStatuses,task.status)}</select></label></div>`:''}
+    </div>
+    <div class="task-editor-block"><label>Дедлайн<input type="datetime-local" name="due" value="${localDateValue(task?.due_at)}"></label></div>
+    <details class="task-more task-editor-block" ${date ? 'open' : ''}><summary>Додаткові параметри</summary>
+      <label>Початок<input type="datetime-local" name="start" value="${localDateValue(task?.starts_at || date)}"></label>
+    </details>
+    ${branded&&!task?`<div class="task-editor-block task-create-checklist"><div class="stage-task-meta">
+      <strong>Чекліст</strong><button type="button" data-new-task-step>${ico('plus')} Додати пункт</button></div>
+      <div data-task-draft-steps></div></div>
+      <label class="task-editor-block task-create-attachment">${ico('document')} Вкладення
+      <input type="file" name="attachment" aria-label="Додати вкладення"><small>Вкладень немає</small></label>`:''}`,
   async data => {
     const iso = (field, original) => {
       const value = data.get(field);
@@ -453,13 +485,48 @@ function taskForm(task, date) {
       const values = { title: data.get('title').trim(), description: data.get('description').trim(),
         priority: data.get('priority'), starts_at: iso('start', task?.starts_at || date), due_at: iso('due', task?.due_at) };
       if (task) values.status = data.get('status');
-      await saveTask(task, values);
+      const file=data.get('attachment');
+      if(file?.size>stageTaskFileLimit){
+        toast('Розмір вкладення не повинен перевищувати 20 МБ.');
+        return false;
+      }
+      const saved=await saveTask(task, values);
+      if(branded&&!task){
+        const steps=data.getAll('checklist').map(title=>title.trim()).filter(Boolean);
+        const failed=[];
+        if(steps.length){
+          try{await take(db.from('stage_task_steps').insert(steps.map(title=>({task_id:saved.id,title}))));}
+          catch{failed.push('чекліст')}
+        }
+        if(file?.size){
+          try{await storeTaskFile({id:saved.id,owner_id:me.id},file);}
+          catch{failed.push('вкладення')}
+        }
+        if(failed.length) toast('Завдання створено. Додайте в картці: '+failed.join(', ')+'.');
+      }
       return true;
     } catch (error) {
       fail(error);
       return false;
     }
-  });
+  },branded);
+  if(branded){
+    modal.querySelector('[type=submit]').textContent=task?'Зберегти зміни':'Створити завдання';
+    modal.querySelector('form').classList.add('stage-task-form');
+    if(!task){
+      const list=modal.querySelector('[data-task-draft-steps]');
+      modal.querySelector('[data-new-task-step]').onclick=()=>{
+        const row=document.createElement('div');
+        row.className='task-create-step';
+        row.innerHTML='<input name="checklist" maxlength="180" aria-label="Пункт чекліста" placeholder="Назва пункту"><button type="button" aria-label="Вилучити пункт">×</button>';
+        row.querySelector('button').onclick=()=>row.remove();
+        list.append(row);
+        row.querySelector('input').focus();
+      };
+      const attachment=modal.querySelector('[name=attachment]');
+      attachment.onchange=()=>{attachment.nextElementSibling.textContent=attachment.files[0]?.name||'Вкладень немає';};
+    }
+  }
   modal.classList.add('task-editor');
   const viewport = window.visualViewport;
   const fitEditor = () => {
@@ -570,9 +637,22 @@ function renderTaskCalendar(container, tasks, { full = false, bookings = [] } = 
     const jump = document.createElement('div');
     jump.className = 'calendar-jump';
     jump.append(button('Сьогодні', () => { selected = new Date(); draw(); }), datePicker);
-    container.append(views, navigation, jump);
+    if(document.documentElement.classList.contains('stage-brand')){
+      const calendarPanel=document.createElement('section');
+      calendarPanel.className='stage-calendar-panel';
+      const options=document.createElement('div');
+      options.className='stage-calendar-options';
+      const adjustment=document.createElement('details');
+      adjustment.className='stage-date-jump';
+      const label=document.createElement('summary');
+      label.textContent='До дати';
+      adjustment.append(label,jump);
+      options.append(views,adjustment);
+      calendarPanel.append(navigation,controls,timeline);
+      container.append(options,calendarPanel,agenda);
+    }else container.append(views,navigation,jump,controls,timeline,agenda);
   }
-  container.append(controls, timeline, agenda);
+  if(!full) container.append(controls,timeline,agenda);
 
   const dateLabel = day => day.toLocaleDateString('uk-UA', { dateStyle: 'full' });
   const sameDay = (first, second) => first.toDateString() === second.toDateString();
@@ -714,11 +794,13 @@ function renderTaskCalendar(container, tasks, { full = false, bookings = [] } = 
     }
     const first = mode === 'month' ? monday(base(selected)) : monday(selected);
     const count = mode === 'day' || mode === 'year' ? 0 : mode === 'week' ? 7 : 42;
+    timeline.hidden=mode==='month'||mode==='year';
     title.textContent = mode === 'day' ? dateLabel(selected)
       : mode === 'week' ? first.toLocaleDateString('uk-UA') + ' – ' + dateShift(first, 6).toLocaleDateString('uk-UA')
       : mode === 'year' ? String(selected.getFullYear()) : selected.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
     controls.replaceChildren();
     controls.classList.toggle('calendar-year', mode === 'year');
+    controls.classList.toggle('calendar-month-grid', full && mode === 'month');
     if (full && mode === 'month') {
       for (let offset = 0; offset < 7; offset++) {
         const weekday = document.createElement('span');
@@ -756,10 +838,22 @@ function renderTaskCalendar(container, tasks, { full = false, bookings = [] } = 
     if (full && mode === 'week') drawTimeline(first, 7);
     agenda.replaceChildren();
     const heading = document.createElement('h3');
-    heading.textContent = dateLabel(selected);
+    const weekday=selected.toLocaleDateString('uk-UA',{weekday:'long'});
+    heading.textContent = selected.toLocaleDateString('uk-UA',{day:'numeric',month:'long'})+', '+weekday;
     agenda.append(heading);
     const { due, reserved } = entries(selected);
-    due.forEach(task => agenda.append(taskCard(task, full)));
+    due.forEach(task=>{
+      const entry=taskCard(task,full);
+      if(full&&document.documentElement.classList.contains('stage-brand')){
+        const time=value=>value?new Date(value).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):'';
+        const starts=time(task.starts_at), ends=time(task.due_at);
+        const marker=entry.querySelector('.task-card-mark');
+        marker.className='stage-agenda-time';
+        marker.innerHTML=`<strong>${esc(starts||ends)}</strong>${starts&&ends?`<small>– ${esc(ends)}</small>`:''
+          }`;
+      }
+      agenda.append(entry);
+    });
     for (const item of reserved) {
       const card = document.createElement('button');
       card.className = 'full';

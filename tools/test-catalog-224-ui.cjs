@@ -51,7 +51,7 @@ async function test(){
       await page.goto(process.env.STAGE_CATALOG_TEST_URL||'http://127.0.0.1:18824/');
       await page.waitForFunction(()=>!!me?.catalogPermissions);
       await page.evaluate(()=>go('catalog'));
-      await page.getByText('1064 позицій',{exact:true}).waitFor();
+      await page.getByText('Усі 1064',{exact:true}).waitFor();
       const cards=page.locator('.catalog-item');
       assert.equal(await cards.count(),36);
       assert((await cards.first().boundingBox()).y<450,'First catalog card is below the fold');
@@ -78,7 +78,7 @@ async function test(){
       assert(await dialog.isHidden());
       assert.equal(await counter.textContent(),'1');
       await page.getByRole('button',{name:'Шоу: Тестове шоу'}).waitFor();
-      await page.getByText('533 позицій',{exact:true}).waitFor();
+      await page.getByText('Усі 533',{exact:true}).waitFor();
 
       await filterButton.click();
       assert.equal(await dialog.locator('select').count(),0);
@@ -93,18 +93,20 @@ async function test(){
       await dialog.getByRole('button',{name:'Не перевірено',exact:true}).click();
       await dialog.getByRole('button',{name:'Застосувати'}).click();
       assert.equal(await counter.textContent(),'2');
-      await page.getByText('532 позицій',{exact:true}).waitFor();
+      await page.getByText('Усі 532',{exact:true}).waitFor();
 
+      await page.getByRole('button',{name:'Пошук',exact:true}).click();
       const search=page.getByRole('searchbox',{name:'Пошук майна'});
       await search.fill('Яскрава фінальна декорація');
       assert.equal(await cards.count(),1);
       await page.getByRole('button',{name:'Список',exact:true}).click();
       assert.equal(await page.locator('.asset-list').count(),1);
       const card=cards.first();
-      assert.match(await card.textContent(),/IMP-1063 · Кількість не уточнено/);
-      assert.match(await card.textContent(),/Тестове шоу \(за джерелом\) · Місце потребує уточнення/);
+      assert.match(await card.locator('.catalog-item-info').textContent(),/IMP-1063/);
+      assert.equal(await card.locator('.catalog-item-side strong').getAttribute('aria-label'),'Кількість не уточнено');
+      assert.match(await card.textContent(),/Тестове шоу \(за джерелом\)Місце потребує уточнення/);
       assert.equal(await card.locator('.catalog-condition').getAttribute('data-condition'),'unverified');
-      assert((await card.locator('.catalog-thumb').boundingBox()).width<=48,'Compact thumbnail');
+      assert((await card.locator('.catalog-thumb').boundingBox()).width<=66,'Compact thumbnail');
       const textFits=await card.locator('.catalog-item-info').evaluate(el=>
         [...el.querySelectorAll('strong,small')].every(text=>text.scrollWidth<=text.clientWidth+1));
       assert(textFits,'List content must wrap without truncation');
@@ -134,7 +136,7 @@ async function test(){
       await page.reload();
       await page.waitForFunction(()=>!!me?.catalogPermissions);
       await page.evaluate(()=>go('catalog'));
-      await page.getByText('1064 позицій',{exact:true}).waitFor();
+      await page.getByText('Усі 1064',{exact:true}).waitFor();
       assert.equal(await page.getByRole('button',{name:'Список',exact:true}).getAttribute('aria-pressed'),'true');
       await page.getByRole('button',{name:'Сортування'}).click();
       assert.equal(await dialog.locator('select').count(),0);

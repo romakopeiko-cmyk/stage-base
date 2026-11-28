@@ -26,7 +26,15 @@ function fixture() {
       eq(key,value){if(key in (list[0]||{})) list=list.filter(row=>row[key]===value);return this;},
       single(){one=true;return this;},maybeSingle(){one=true;return this;},
       update(value){patch=value;return this;},
-      insert(value){rows[table].push({...value,id:rows[table].length+1,author_id:id,created_at:'2026-11-28T15:00:00Z'});return this;},
+      insert(value){
+        const added=(Array.isArray(value)?value:[value]).map((item,index)=>({
+          ...item,id:table==='stage_tasks'?42:rows[table].length+index+1,owner_id:id,author_id:id,
+          status:'planned',created_at:'2026-11-28T15:00:00Z'
+        }));
+        rows[table].push(...added);
+        list=added;
+        return this;
+      },
       then(resolve,reject){
         if(patch) list.forEach(row=>Object.assign(row,patch));
         return Promise.resolve({data:one?list[0]:list,error:null}).then(resolve,reject);
@@ -39,8 +47,8 @@ function fixture() {
     rpc:async name=>({data:name==='has_permission'?true:name==='stage_list_reservations'?{reservations:[]}:name==='stage_import_catalog_page'?[]:false}),
     from,
     storage:{from:()=>({
-      list:async()=>({data:files}),
-      upload:async path=>{files.push({name:path.split('/').at(-1)});return {data:{}}},
+      list:async prefix=>({data:files.filter(file=>file.prefix===prefix)}),
+      upload:async path=>{files.push({name:path.split('/').at(-1),prefix:path.split('/').slice(0,2).join('/')});return {data:{}}},
       download:async()=>({data:new Blob(['fixture'])})
     })}
   })};
@@ -59,9 +67,11 @@ async function test() {
       const card=page.getByRole('dialog',{name:'Підготувати декорації'});
       await card.getByLabel('Зібрати частини').check();
       await card.getByText('1 з 1',{exact:true}).waitFor();
+      await card.getByText('＋ Додати пункт',{exact:true}).click();
       await card.getByLabel('Новий пункт').fill('Упакувати декорації');
       await card.getByRole('button',{name:'Додати',exact:true}).click();
       await card.getByLabel('Упакувати декорації').waitFor();
+      await card.getByText('＋ Додати коментар',{exact:true}).click();
       await card.getByLabel('Написати коментар').fill('Перевірив комплектність');
       await card.getByRole('button',{name:'Надіслати',exact:true}).click();
       await card.getByText('Перевірив комплектність',{exact:true}).waitFor();
@@ -75,6 +85,23 @@ async function test() {
       await page.getByRole('main').getByText('Підготувати декорації',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Календар',exact:true}).click();
       await page.getByRole('button',{name:'Місяць',exact:true}).click();
+      await page.getByRole('button',{name:'Нове завдання',exact:true}).click();
+      const editor=page.getByRole('dialog');
+      await editor.getByLabel('Назва',{exact:true}).fill('Нове завдання з вкладенням');
+      await editor.getByRole('button',{name:'Додати пункт'}).click();
+      await editor.getByLabel('Пункт чекліста').fill('Підготувати кріплення');
+      await editor.getByLabel('Додати вкладення').setInputFiles({
+        name:'Інструкція.pdf',mimeType:'application/pdf',buffer:Buffer.from('fixture')
+      });
+      await editor.getByRole('button',{name:'Створити завдання',exact:true}).click();
+      await editor.waitFor({state:'hidden'});
+      await page.getByRole('button',{name:'Список',exact:true}).click();
+      await page.getByText('Нове завдання з вкладенням',{exact:true}).click();
+      await card.waitFor({state:'hidden'});
+      const created=page.getByRole('dialog',{name:'Нове завдання з вкладенням'});
+      await created.getByLabel('Підготувати кріплення').waitFor();
+      await created.getByRole('button',{name:'Інструкція.pdf'}).waitFor();
+      await created.getByRole('button',{name:'Закрити завдання'}).click();
 
       await page.getByRole('navigation').getByRole('button',{name:'Шоу'}).click();
       await page.getByRole('button',{name:/Тестове шоу/}).click();
@@ -87,7 +114,7 @@ async function test() {
       await page.getByRole('button',{name:'Склад: Тестовий склад'}).waitFor();
 
       await page.getByRole('navigation').getByRole('button',{name:'Профіль'}).click();
-      await page.getByText('Реквізитор',{exact:true}).waitFor();
+      await page.locator('.stage-profile-identity').getByText('Реквізитор',{exact:true}).waitFor();
       await page.getByRole('main').getByRole('button',{name:'Сповіщення'}).click();
       await page.getByRole('button',{name:'Непрочитані'}).click();
       await page.getByRole('button',{name:'Позначити прочитаним'}).click();

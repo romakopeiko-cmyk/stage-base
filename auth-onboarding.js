@@ -23,7 +23,7 @@ function authScreenMarkup() {
   const invalid = authScreen === 'invalid';
   const heading = invalid ? 'Посилання недійсне' : authScreen === 'invite' ? 'Створіть пароль'
     : setup ? 'Новий пароль' : 'Відновлення пароля';
-  const passwordField = (name,label) => `<label class="auth-label">${label}<span class="loginfield">${ico('lock')}<input name="${name}" type="password" autocomplete="new-password" minlength="12" required></span></label>`;
+  const passwordField = (name,label) => `<label class="auth-label">${label}<span class="loginfield">${ico('lock')}<input name="${name}" type="password" autocomplete="new-password" minlength="12" required>${typeof passwordToggle==='function'?passwordToggle():''}</span></label>`;
   const fields = invalid
     ? '<p>Посилання прострочене або вже використане. Попросіть адміністратора надіслати нове запрошення або відновіть пароль.</p>'
     : setup

@@ -267,7 +267,7 @@ function liveResults() {
     return ordering || catalogComparison.compare(a.inventory_number,b.inventory_number);
   });
   container.className=catalog.layout==='gallery'?'asset-grid':'asset-list';
-  document.querySelector('#livecount').textContent=matching.length+' позицій';
+  document.querySelector('#livecount').textContent='Усі ' + matching.length;
   container.replaceChildren();
   for(const {asset:a,name} of matching.slice(0,catalogVisible)) {
     const item=document.createElement('button');
@@ -277,10 +277,15 @@ function liveResults() {
     const showLabel=show&&show!=='—'?`${show}${a.import_id?' (за джерелом)':''}`:'Шоу не вказано';
     const badge=catalogConditionBadge(a.condition);
     const number=esc(a.inventory_number||'Без інвентарного номера');
-    item.innerHTML=`${catalogThumbnail(a)}<span class="catalog-item-info">
-      <span class="catalog-item-heading"><strong>${esc(name)}</strong>${catalog.layout==='list'?badge:''}</span>
-      <small class="catalog-item-meta">${number} · ${esc(quantityLabel(a))}</small>
-      ${catalog.layout==='list'? `<small class="catalog-item-place">${esc(showLabel)} · ${esc(confirmedLocation(a))}</small>` : badge}</span>`;
+    item.innerHTML=catalog.layout==='list'
+      ? `${catalogThumbnail(a)}<span class="catalog-item-info">
+        <strong>${esc(name)}</strong><small>${number}</small>
+        <small>${ico('layers')}${esc(showLabel)}</small><small>${ico('pin')}${esc(confirmedLocation(a))}</small>
+      </span><span class="catalog-item-side"><strong aria-label="${esc(quantityLabel(a))}">${a.quantity==null?'—':esc(quantityLabel(a))}</strong>${badge}</span>
+      <span class="catalog-chevron" aria-hidden="true">›</span>`
+      : `${catalogThumbnail(a)}<span class="catalog-item-info">
+        <strong>${esc(name)}</strong><small class="catalog-item-meta">${number} · ${esc(quantityLabel(a))}</small>
+        <small>${esc(showLabel)}</small>${badge}</span>`;
     item.onclick=()=>{
       catalogScroll=window.scrollY;
       returnToCatalog=true;
@@ -305,18 +310,20 @@ function renderCatalog() {
   returnToCatalog=false;
   app.innerHTML=`
     <div class="catalog-title"><h1>Каталог майна</h1>${createOK()?'<button class="primary catalog-add" id="catalog-add" aria-label="Додати майно">＋ <span>Додати</span></button>':''}</div>
-    <div class="catalog-search"><input type="search" aria-label="Пошук майна" placeholder="Назва, номер, тег" value="${esc(catalog.query)}">
-      <button type="button" id="catalog-filters" aria-haspopup="dialog">${ico('filter')} Фільтри <span id="catalog-filter-count" hidden></span></button></div>
-    <div class="catalog-quick" aria-label="Швидкі фільтри">${catalogFields.map(([key])=>`<div class="catalog-quick-group">
+    <div class="catalog-search" ${catalog.query?'':'hidden'}><input type="search" aria-label="Пошук майна" placeholder="Назва, номер, тег" value="${esc(catalog.query)}"></div>
+    <div class="catalog-filter-bar"><div class="catalog-quick" aria-label="Швидкі фільтри">
+      <span id="livecount" aria-live="polite"></span>${catalogFields.map(([key])=>`<div class="catalog-quick-group">
       <button type="button" data-quick-filter="${key}" aria-haspopup="dialog">
         <span class="catalog-quick-value"></span><span aria-hidden="true">⌄</span></button>
       <button type="button" data-clear-filter="${key}" hidden>×</button></div>`).join('')}</div>
-    <details class="card catalog-overview"><summary>Майно та склад</summary><div id="catalog-metrics" class="catalog-metrics"></div>
+      <button type="button" id="catalog-filters" aria-label="Фільтри" aria-haspopup="dialog">${ico('filter')}<span id="catalog-filter-count" hidden></span></button>
+    </div>
+    <div class="catalog-result-bar">
+      <button type="button" id="catalog-sort" aria-label="Сортування" aria-haspopup="dialog">${ico('sort')}<span></span> <span aria-hidden="true">⌄</span></button>
+    <details class="card catalog-overview"><summary>Майно та склад</summary><div class="catalog-overview-body"><div id="catalog-metrics" class="catalog-metrics"></div>
       <button type="button" onclick="go('reservations')">Бронювання</button>
       <button type="button" onclick="go('shows')">Шоу та склади</button>
-      ${intakeRole()?'<button type="button" onclick="go(\'import-intake\')">Майно потребує уточнення</button>':''}</details>
-    <div class="catalog-result-bar"><p id="livecount" aria-live="polite"></p>
-      <button type="button" id="catalog-sort" aria-label="Сортування" aria-haspopup="dialog"><span></span> <span aria-hidden="true">⌄</span></button>
+      ${intakeRole()?'<button type="button" onclick="go(\'import-intake\')">Майно потребує уточнення</button>':''}</div></details>
       <div class="catalog-view-toggle" role="group" aria-label="Вигляд каталогу">
       <button type="button" data-catalog-layout="gallery" aria-label="Сітка">${ico('catalog')}</button>
       <button type="button" data-catalog-layout="list" aria-label="Список">${ico('list')}</button></div></div>
@@ -343,6 +350,7 @@ function renderCatalog() {
 
 let locationTab='shows';
 let selectedLocation=null;
+let locationStatus='all';
 
 const locationSections={
   shows:{title:'Шоу',single:'Шоу',filter:'show',field:'show_id'},
@@ -367,25 +375,65 @@ function locationMetrics(counts) {
     <div class="stage-section"><small>За джерелом Excel</small><strong>${counts.imported}</strong></div></div>`;
 }
 
+const showStateLabels={active:'Активне',planned:'Підготовка',archived:'Архів',completed:'Завершене'};
+function locationCover(parent,entry) {
+  const cover=document.createElement('div');
+  cover.className='location-cover';
+  cover.innerHTML=ico('shows');
+  if(entry.cover_url){
+    try {
+      const url=new URL(entry.cover_url);
+      if(url.protocol==='https:'){
+        const image=document.createElement('img');
+        image.alt='';
+        image.loading='lazy';
+        image.referrerPolicy='no-referrer';
+        image.onerror=()=>image.remove();
+        image.src=url.href;
+        cover.append(image);
+      }
+    } catch {}
+  }
+  parent.prepend(cover);
+}
+
 function renderCatalogLocations() {
-  app.innerHTML=`<h1>${locationSections[locationTab].title}</h1><div class="stage-segments" role="group" aria-label="Місця">
+  const warehouse=locationTab==='warehouses';
+  const statusFilters=warehouse?{all:'Усі склади',active:'Активні',archived:'Архів'}:
+    {all:'Усі шоу',active:'Активні',planned:'Підготовка',archived:'Архів'};
+  const entries=refs[locationTab]||[];
+  const stateOf=entry=>warehouse?(entry.is_active===false?'archived':'active'):entry.status;
+  app.innerHTML=`<h1>${warehouse?'Склади':'Список шоу'}</h1><div class="stage-segments location-tabs" role="group" aria-label="Місця">
     ${Object.entries(locationSections).map(([table,section])=>`<button type="button" data-location-tab="${table}"
       aria-pressed="${locationTab===table}">${section.title}</button>`).join('')}</div>
-    <input type="search" id="locations-search" aria-label="Пошук шоу або складу" placeholder="Пошук за назвою">
-    <p id="location-load" class="catalog-status" aria-live="polite"></p><div id="catalog-locations" class="catalog-location-list"></div>`;
+    <div class="location-search" hidden><input type="search" id="locations-search" aria-label="Пошук шоу або складу" placeholder="Пошук за назвою"></div>
+    <div class="location-filters" role="group" aria-label="Стани">
+     ${Object.entries(statusFilters).map(([status,title])=>`<button type="button" data-location-status="${status}"
+      aria-pressed="${status===locationStatus}">${title} (${status==='all'?entries.length:entries.filter(item=>stateOf(item)===status).length})</button>`).join('')}
+    </div><p id="location-load" class="catalog-status" aria-live="polite"></p><div id="catalog-locations" class="catalog-location-list"></div>
+    ${warehouse?`<section class="stage-section"><h2 class="location-compact-heading">Загалом на складах</h2><div id="warehouse-summary"></div></section>
+       <h2 class="location-compact-heading">Швидкі дії</h2><div class="location-quick">
+       <button type="button" onclick="go('lookup')">${ico('lookup')} Сканувати майно</button>
+       <button type="button" onclick="go('reservations')">${ico('calendar')} Бронювання</button></div>`:''}`;
   const root=app.querySelector('#catalog-locations');
   const search=app.querySelector('#locations-search');
   const update=()=>{
     const query=search.value.trim().toLocaleLowerCase('uk');
     root.replaceChildren();
-    for(const entry of refs[locationTab]||[]) {
-      if(!entry.name.toLocaleLowerCase('uk').includes(query)) continue;
+    for(const entry of entries) {
+      if(!entry.name.toLocaleLowerCase('uk').includes(query) || (locationStatus!=='all'&&locationStatus!==stateOf(entry))) continue;
       const counts=locationCounts(locationTab,entry.id);
       const button=document.createElement('button');
       button.type='button';
-      button.className='card catalog-location-card stage-tile';
-      button.innerHTML=`<strong>${esc(entry.name)}</strong><span aria-hidden="true">›</span>
-        <small>${counts.verified} перевірено · ${counts.unverified} не перевірено${counts.imported?` · ${counts.imported} за джерелом`:''}</small>`;
+      button.className='card catalog-location-card';
+      const show=locationTab==='shows';
+      const state=show?showStateLabels[entry.status]:entry.is_active===false?'Архів':'';
+      button.innerHTML=`<span class="location-card-copy"><strong>${esc(entry.name)}</strong>
+        ${state?`<span class="stage-pill" data-tone="${entry.status==='active'?'done':entry.status==='planned'?'waiting':''}">${state}</span>`:''}
+        ${!show&&entry.address?`<small>${ico('pin')}${esc(entry.address)}</small>`:''}
+        <small>${ico('box')}${counts.verified+counts.unverified+counts.imported} позицій</small></span>
+        <span aria-hidden="true">›</span>`;
+      locationCover(button,entry);
       button.onclick=()=>{
         selectedLocation={table:locationTab,entry};
         go('location-detail');
@@ -393,26 +441,40 @@ function renderCatalogLocations() {
       root.append(button);
     }
     if(!root.children.length) root.textContent='Немає доступних записів за цим пошуком.';
+    const summary=app.querySelector('#warehouse-summary');
+    if(summary){
+      const combined={verified:0,unverified:0,imported:0};
+      for(const entry of entries){
+        const counts=locationCounts('warehouses',entry.id);
+        for(const key of Object.keys(combined)) combined[key]+=counts[key];
+      }
+      summary.innerHTML=locationMetrics(combined);
+    }
   };
   for(const button of app.querySelectorAll('[data-location-tab]')) button.onclick=()=>{
     locationTab=button.dataset.locationTab;
+    locationStatus='all';
     renderCatalogLocations();
+  };
+  const statuses=[...app.querySelectorAll('[data-location-status]')];
+  for(const button of statuses) button.onclick=()=>{
+    locationStatus=button.dataset.locationStatus;
+    statuses.forEach(choice=>choice.setAttribute('aria-pressed',String(choice===button)));
+    update();
   };
   search.oninput=update;
   update();
   fetchImportedCatalog(app.querySelector('#location-load'),update);
 }
 
-async function renderLocationDetail() {
+function renderLocationDetail() {
   const {table,entry}=selectedLocation;
   const section=locationSections[table];
   const show=table==='shows';
-  app.innerHTML=`<button class="back" type="button" id="location-back">← ${section.title}</button>
-    <h1>${esc(entry.name)}</h1><div id="location-information" aria-live="polite"></div>
+  app.innerHTML=`<div id="location-cover"></div><h1>${esc(entry.name)}</h1><div id="location-information" aria-live="polite"></div>
     <div id="location-summary"></div><div class="stage-task-actions">
       <button class="primary" type="button" id="location-collection">Переглянути майно</button>
-    </div><p id="location-catalog-load" class="catalog-status"></p>`;
-  app.querySelector('#location-back').onclick=()=>go('shows');
+    </div><div id="location-related"></div><p id="location-catalog-load" class="catalog-status"></p>`;
   app.querySelector('#location-collection').onclick=()=>{
     catalog.query='';
     for(const [field] of catalogFields) catalog[field]='';
@@ -421,32 +483,30 @@ async function renderLocationDetail() {
     go('catalog');
   };
   const summary=app.querySelector('#location-summary');
-  const update=()=>{summary.innerHTML=locationMetrics(locationCounts(table,entry.id));};
+  const related=app.querySelector('#location-related');
+  const update=()=>{
+    summary.innerHTML=locationMetrics(locationCounts(table,entry.id));
+    const items=catalogRows().filter(asset=>asset[section.field]===entry.id).slice(0,4);
+    if(!items.length) return;
+    related.innerHTML='<h2 class="location-compact-heading">Майно</h2><div class="location-related-list"></div>';
+    const list=related.lastElementChild;
+    items.forEach(asset=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='card';
+      button.innerHTML=`${catalogThumbnail(asset)}<strong>${esc(displayAssetName(asset))}</strong>`;
+      button.onclick=()=>{active=asset;go('detail');};
+      list.append(button);
+    });
+    observeThumbnails(list);
+  };
   update();
   fetchImportedCatalog(app.querySelector('#location-catalog-load'),update);
   const info=app.querySelector('#location-information');
-  try {
-    const data=await take(db.from(table).select(show?'description,status,cover_url':'description,address,is_active')
-      .eq('id',entry.id).maybeSingle());
-    if(!info.isConnected || !data) return;
-    const states={active:'Активне',planned:'Заплановане',archived:'Архівне',completed:'Завершене'};
-    info.innerHTML=`<section class="stage-section">
-      ${show && states[data.status] ? `<span class="stage-pill" data-tone="${data.status==='active'?'done':''}">${states[data.status]}</span>` : ''}
-      ${!show && data.address ? `<p>${esc(data.address)}</p>` : ''}
-      ${data.description ? `<p>${esc(data.description)}</p>` : ''}</section>`;
-    if(show && data.cover_url) {
-      let url;
-      try { url=new URL(data.cover_url,location.href); } catch { return; }
-      if(url.protocol!=='https:') return;
-      const image=document.createElement('img');
-      image.className='stage-photo-cover';
-      image.alt='';
-      image.referrerPolicy='no-referrer';
-      image.onerror=()=>image.remove();
-      image.src=url.href;
-      info.firstElementChild.prepend(image);
-    }
-  } catch(error) {
-    if(info.isConnected) info.textContent='Не вдалося завантажити деталі.';
-  }
+  const state=show?showStateLabels[entry.status]:entry.is_active===false?'Архів':'';
+  if(show) locationCover(app.querySelector('#location-cover'),entry);
+  if(state||entry.description||entry.address) info.innerHTML=`<section class="stage-section">
+   ${state?`<span class="stage-pill" data-tone="${entry.status==='active'?'done':''}">${state}</span>`:''}
+   ${!show&&entry.address?`<p>${esc(entry.address)}</p>`:''}
+   ${entry.description?`<p>${esc(entry.description)}</p>`:''}</section>`;
 }
