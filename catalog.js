@@ -322,6 +322,7 @@ function renderCatalog() {
       <button type="button" id="catalog-sort" aria-label="Сортування" aria-haspopup="dialog">${ico('sort')}<span></span> <span aria-hidden="true">⌄</span></button>
     <details class="card catalog-overview"><summary>Майно та склад</summary><div class="catalog-overview-body"><div id="catalog-metrics" class="catalog-metrics"></div>
       <button type="button" onclick="go('reservations')">Бронювання</button>
+      <button type="button" onclick="go('operations')">Складські операції</button>
       <button type="button" onclick="go('shows')">Шоу та склади</button>
       ${intakeRole()?'<button type="button" onclick="go(\'import-intake\')">Майно потребує уточнення</button>':''}</div></details>
       <div class="catalog-view-toggle" role="group" aria-label="Вигляд каталогу">

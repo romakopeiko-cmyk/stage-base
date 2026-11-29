@@ -7,12 +7,17 @@ function fixture() {
   const id='00000000-0000-4000-8000-000000000061';
   const show='00000000-0000-4000-8000-000000000062';
   const store='00000000-0000-4000-8000-000000000063';
+  const worker='00000000-0000-4000-8000-000000000064';
+  const asset='00000000-0000-4000-8000-000000000065';
   const profile={id,full_name:'Тестовий працівник',job_title:'Реквізитор',role_id:'staff',is_admin:false};
   const rows={
     profiles:[profile],roles:[{code:'employee',name:'Працівник'}],
     shows:[{id:show,name:'Тестове шоу',status:'active',description:'Опис шоу'}],
     warehouses:[{id:store,name:'Тестовий склад',address:'Сценічна 1'}],
     stage_tasks:[{id:41,owner_id:id,title:'Підготувати декорації',description:'Перевірити комплектність',priority:'high',status:'doing'}],
+    assets:[{id:asset,name:'Тестова арка для завдання',inventory_number:'LINK-ASSET-1',tracking_type:'set',
+      warehouse_id:store,show_id:show,location_type:'warehouse',is_archived:false,condition:'good',quantity:1,unit:'компл.'}],
+    stage_task_assets:[],
     stage_task_history:[{changes:{before:null},created_at:'2026-11-28T15:00:00Z'}],
     stage_task_steps:[{id:1,task_id:41,title:'Зібрати частини',is_done:false}],
     stage_task_comments:[],
@@ -28,7 +33,7 @@ function fixture() {
       update(value){patch=value;return this;},
       insert(value){
         const added=(Array.isArray(value)?value:[value]).map((item,index)=>({
-          ...item,id:table==='stage_tasks'?42:rows[table].length+index+1,owner_id:id,author_id:id,
+          ...item,id:table==='stage_tasks'?43:rows[table].length+index+1,owner_id:id,author_id:id,
           status:'planned',created_at:'2026-11-28T15:00:00Z'
         }));
         rows[table].push(...added);
@@ -42,9 +47,27 @@ function fixture() {
     };
     return chain;
   }
+  const rpcResults={
+    has_permission:true,stage_list_reservations:{reservations:[]},stage_import_catalog_page:[],
+    stage_list_stock:{can_transfer:true,approved:[],outstanding:[]},
+    stage_warehouse_inventory:{can_create:true,sessions:[],items:[]},
+    stage_list_repairs:{can_report:true,repairs:[]},stage_team_task_people:[{id:worker,name:'Виконавець'}],
+    stage_task_assignee_names:[{task_id:42,name:'Виконавець'}]
+  };
   window.supabase={createClient:()=>({
     auth:{getSession:async()=>({data:{session:{user:{id,email:'fixture@example.invalid'}}}})},
-    rpc:async name=>({data:name==='has_permission'?true:name==='stage_list_reservations'?{reservations:[]}:name==='stage_import_catalog_page'?[]:false}),
+    rpc:async (name,options)=>{
+      if(name==='stage_team_task_assign'){
+        rows.stage_tasks.push({id:42,title:options.p_title,owner_id:worker,assigned_by:id,
+          show_id:show,priority:'medium',status:'review'});
+        return {data:42};
+      }
+      if(name==='stage_decide_team_task'){
+        rows.stage_tasks.find(task=>task.id===options.p_task).status='done';
+        return {data:null};
+      }
+      return {data:rpcResults[name]??false};
+    },
     from,
     storage:{from:()=>({
       list:async prefix=>({data:files.filter(file=>file.prefix===prefix)}),
@@ -83,6 +106,21 @@ async function test() {
       await card.waitFor({state:'hidden'});
       await page.getByRole('button',{name:'Виконані',exact:true}).click();
       await page.getByRole('main').getByText('Підготувати декорації',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Нове завдання',exact:true}).click();
+      await page.getByRole('dialog').getByRole('button',{name:'Призначити завдання'}).click();
+      await page.getByRole('dialog').locator('select[name=show]').selectOption({label:'Тестове шоу'});
+      await page.getByRole('dialog').locator('select[name=person]').selectOption({label:'Виконавець'});
+      await page.getByRole('dialog').getByLabel('Назва',{exact:true}).fill('Командне завдання');
+      await page.getByRole('dialog').getByRole('button',{name:'Призначити',exact:true}).click();
+      await page.locator('.task-filter-panel summary').click();
+      await page.getByLabel('Учасники').selectOption('team');
+      await page.locator('.task-card').getByText('Підготувати декорації',{exact:true}).waitFor({state:'hidden'});
+      await page.getByLabel('Шоу',{exact:true}).selectOption({label:'Тестове шоу'});
+      await page.getByRole('main').getByText('Командне завдання',{exact:true}).click();
+      await page.getByRole('dialog',{name:'Командне завдання'}).getByRole('button',{name:'Перевірити результат'}).click();
+      await page.getByRole('dialog').getByRole('button',{name:'Зберегти'}).click();
+      await page.getByRole('button',{name:'Виконані',exact:true}).click();
+      await page.getByRole('main').getByText('Командне завдання',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Календар',exact:true}).click();
       await page.getByRole('button',{name:'Місяць',exact:true}).click();
       await page.getByRole('button',{name:'Нове завдання',exact:true}).click();
@@ -102,6 +140,18 @@ async function test() {
       await created.getByLabel('Підготувати кріплення').waitFor();
       await created.getByRole('button',{name:'Інструкція.pdf'}).waitFor();
       await created.getByRole('button',{name:'Закрити завдання'}).click();
+      await page.getByRole('button',{name:'Сканувати QR або знайти за номером'}).click();
+      await page.locator('#asset-lookup [name=code]').fill('LINK-ASSET-1');
+      await page.getByRole('button',{name:'Знайти',exact:true}).click();
+      await page.getByRole('button',{name:'Відкрити картку майна'}).click();
+      await page.getByRole('button',{name:'Додати в завдання'}).click();
+      await page.getByRole('dialog').locator('select[name=task]').selectOption({label:'SB-043 · Нове завдання з вкладенням'});
+      await page.getByRole('dialog').getByRole('button',{name:'Додати майно',exact:true}).click();
+      await page.getByRole('dialog').waitFor({state:'hidden'});
+      await page.getByRole('navigation').getByRole('button',{name:'Завдання'}).click();
+      await page.getByText('Нове завдання з вкладенням',{exact:true}).click();
+      await created.getByRole('button',{name:/Тестова арка для завдання/}).click();
+      await page.getByRole('heading',{name:'Тестова арка для завдання'}).waitFor();
 
       await page.getByRole('navigation').getByRole('button',{name:'Шоу'}).click();
       await page.getByRole('button',{name:/Тестове шоу/}).click();
@@ -112,6 +162,18 @@ async function test() {
       await page.getByText('Сценічна 1',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Переглянути майно'}).click();
       await page.getByRole('button',{name:'Склад: Тестовий склад'}).waitFor();
+      await page.getByText('Майно та склад',{exact:true}).click();
+      await page.getByRole('button',{name:'Складські операції'}).click();
+      await page.getByRole('button',{name:'Видача, отримання, повернення та переміщення'}).click();
+      await page.getByRole('button',{name:'Перемістити між складами'}).click();
+      await page.getByRole('dialog').getByText('Підтвердити переміщення між складами').waitFor();
+      await page.getByRole('button',{name:'Скасувати'}).click();
+      await page.evaluate(()=>go('operations'));
+      await page.getByRole('button',{name:'Інвентаризація'}).click();
+      await page.getByRole('button',{name:'Почати облік'}).waitFor();
+      await page.evaluate(()=>go('operations'));
+      await page.getByRole('button',{name:'Ремонти'}).click();
+      await page.getByRole('button',{name:'Створити заявку'}).waitFor();
 
       await page.getByRole('navigation').getByRole('button',{name:'Профіль'}).click();
       await page.locator('.stage-profile-identity').getByText('Реквізитор',{exact:true}).waitFor();

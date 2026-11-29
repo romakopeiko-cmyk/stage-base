@@ -25,8 +25,8 @@ function renderAssetDetail(a) {
     ['Строк перевірки',a.inspection_due_at?new Date(a.inspection_due_at).toLocaleDateString('uk-UA'):'']
   ].filter(([,value])=>value!=null&&value!=='');
   app.innerHTML=`<div class="asset-gallery${kit?' asset-kit-gallery':''}" id="livephotos">${catalogThumbnail({...a,import_id:true})}</div>
-    <div class="asset-title-row"><h1 class="asset-detail-title">${esc(displayAssetName(a))}</h1>${catalogConditionBadge(a.condition)}</div>
-    ${a.inventory_number?`<p class="asset-inventory">${esc(a.inventory_number)}</p>`:''}
+    <div class="asset-title-row${kit?' asset-kit-title':''}"><h1 class="asset-detail-title">${esc(displayAssetName(a))}</h1>${catalogConditionBadge(a.condition)}</div>
+    ${a.inventory_number&&!kit?`<p class="asset-inventory">${esc(a.inventory_number)}</p>`:''}
     <div class="asset-summary${kit?' asset-kit-summary':''}">${summary.map(([icon,label,value])=>`<div class="stage-section">${ico(icon)}<div>
       <small>${label}</small><strong>${esc(value??'—')}</strong></div></div>`).join('')}</div>
     ${a.description?`<section class="stage-section asset-description"><h2>Опис</h2><p>${esc(a.description)}</p></section>`:''}
@@ -42,7 +42,7 @@ function renderAssetDetail(a) {
   const toolbar=app.querySelector('#asset-detail-toolbar');
   const action=(label,fn)=>{
     const button=document.createElement('button');
-    button.className=label==='Редагувати'?'full primary':'full';
+    button.className=label===(kit?'Додати в завдання':'Редагувати')?'full primary':'full';
     button.textContent=label;
     button.onclick=fn;
     toolbar.append(button);
@@ -55,6 +55,7 @@ function renderAssetDetail(a) {
     return;
   }
   if(editOK()) action('Редагувати',()=>liveForm(a));
+  if(!a.is_archived) action('Додати в завдання',()=>showTaskAssetPicker(a));
   liveFiles(a.id);
   liveExtra(a.id);
 }

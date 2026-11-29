@@ -559,3 +559,24 @@ html.stage-brand {
 .stage-brand .stage-task-upload input {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;margin:0}
 .stage-brand .stage-task-upload:focus-within {outline:2px solid var(--stage-yellow);outline-offset:2px}
 .stage-brand .loginform .login-forgot {display:block;padding-right:0}
+.stage-brand .stage-assign-open {display:block;width:100%;border:1px solid var(--stage-line);margin:0 0 8px;padding:8px 10px;color:var(--stage-yellow);background:transparent;text-align:left;font-size:13px}
+@media(max-width:375px){.stage-brand .stage-task-form .task-editor-pair {grid-template-columns:1fr}}
+.stage-brand .stage-task-assets {display:grid;gap:4px}
+.stage-brand .stage-task-assets button {display:flex;align-items:center;gap:9px;margin:0;text-align:left;padding:7px 9px}
+.stage-task-assets button svg {width:18px;height:18px;flex:none;color:var(--stage-yellow)}
+.stage-task-assets button small {display:block}
+.stage-brand .asset-kit-gallery {position:relative;margin-bottom:8px}
+.stage-brand .asset-kit-gallery .asset-gallery-rail {
+ position:absolute;bottom:2px;left:50%;transform:translateX(-50%);max-width:65%;gap:1px;border-radius:12px;
+}
+.stage-brand .asset-kit-gallery .asset-gallery-rail button {
+ display:grid;place-items:center;width:23px;height:26px;aspect-ratio:auto;background:transparent;border:0;
+}
+.stage-brand .asset-kit-gallery .asset-gallery-rail button::after {content:'';width:6px;height:6px;background:#c9c9c9;border-radius:50%}
+.stage-brand .asset-kit-gallery .asset-gallery-rail button[aria-pressed="true"]::after {background:var(--stage-yellow)}
+.stage-brand .asset-kit-gallery .asset-gallery-rail img {display:none}
+.stage-brand .asset-kit-title h1 {font-size:19px}
+.stage-brand .asset-kit-summary small {font-size:10px}
+.stage-brand .asset-kit-summary .stage-section {min-height:47px;padding:6px 8px}
+.stage-brand .stage-calendar-panel + div .task-card-open {min-height:62px}
+.stage-brand .stage-task-page .stage-task-actions {position:sticky;bottom:0;z-index:1;padding:7px 0;background:var(--stage-bg)}

@@ -25,7 +25,7 @@ async function readTasks() {
   const items = [];
   for (let start = 0; ; start += 100) {
     const batch = await take(db.from('stage_tasks')
-      .select('id,owner_id,title,description,priority,status,starts_at,due_at,updated_at')
+      .select('id,owner_id,assigned_by,show_id,inspection_id,title,description,priority,status,starts_at,due_at,updated_at')
       .order('due_at', { nullsFirst: false }).order('id').range(start, start + 99));
     items.push(...batch);
     if (batch.length < 100) return items;
@@ -36,34 +36,38 @@ function taskOverdue(task) {
   return task.status !== 'done' && task.due_at && +new Date(task.due_at) < Date.now();
 }
 
-function taskCard(task, draggable = false) {
+function taskCard(task, draggable = false, statusControl = true) {
   const card = document.createElement('article');
   card.className = 'card task-card';
   card.dataset.priority = task.priority;
   card.dataset.status = task.status;
   const open = document.createElement('button');
   open.className = 'task-card-open';
-  const initials = (task.owner_id===me?.id ? me.full_name||'' : '').trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('');
+  const assignee=task.owner_id===me.id?me.full_name:task.assignee_name;
+  const initials=(assignee||'').trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('');
   open.innerHTML = `<span class="task-card-mark" aria-hidden="true">${task.status==='done'?ico('check'):''}</span>
     <span class="task-card-body"><span class="task-card-id"><small>${esc(taskNumber(task.id))}</small>
     <span class="task-status">${esc(taskStatuses[task.status])}</span></span><strong>${esc(task.title)}</strong>
     <span class="task-card-meta">
       <span>${ico('flag')}${esc(taskPriorities[task.priority])}</span>
       ${task.due_at ? `<span>${ico('calendar')}${esc(taskTimeLabel(task.due_at))}</span>` : ''}
+      ${task.show_id?`<span>${ico('shows')}${esc(nameOf('shows',task.show_id))}</span>`:''}
       ${taskOverdue(task) ? '<span class="task-overdue">Прострочено</span>' : ''}
-    </span></span>${initials?`<span class="task-avatar" aria-label="${esc(me.full_name)}">${esc(initials)}</span>`:''}`;
+    </span></span>${initials?`<span class="task-avatar" aria-label="${esc(assignee)}">${esc(initials)}</span>`:''}`;
   open.onclick = () => showTaskCard(task);
   card.append(open);
-  if (draggable) {
+  const transitions=typeof taskTransitions==='function'?taskTransitions(task):(!task.inspection_id?Object.keys(taskStatuses):[]);
+  if (draggable && transitions.length) {
     card.draggable = true;
     card.ondragstart = event => {
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('application/x-stage-task', String(task.id));
     };
+    if (!statusControl) return card;
     const status = document.createElement('select');
     status.className = 'task-status-select';
     status.setAttribute('aria-label', 'Змінити статус ' + taskNumber(task.id));
-    for (const [value, label] of Object.entries(taskStatuses)) status.add(new Option(label, value));
+    for (const value of transitions) status.add(new Option(taskStatuses[value], value));
     status.value = task.status;
     status.onchange = async () => {
       status.disabled = true;
@@ -107,7 +111,8 @@ async function renderTasks() {
     }
   };
   app.innerHTML = `
-    <div class="task-heading"><h1>Завдання</h1><button class="primary" id="add-task" aria-label="Нове завдання">＋ Додати</button></div>
+    <div class="task-heading"><h1>Завдання</h1><button class="primary" id="add-task" aria-label="Нове завдання">＋ Додати</button>
+    </div>
     <div class="task-views" role="group" aria-label="Вигляд завдань">
       ${Object.entries(modes).map(([value, label]) => `<button type="button" data-mode="${value}">${ico(modeIcons[value])}${label}</button>`).join('')}
     </div>
@@ -117,6 +122,11 @@ async function renderTasks() {
     <details class="task-filter-panel"><summary>Фільтри <output id="task-filter-count" aria-label="Активні фільтри"></output></summary>
     <div class="task-filters">
       <label>Пошук<input type="search" id="task-query" placeholder="Назва або номер"></label>
+      <label>Учасники<select id="task-scope">
+        <option value="all">Усі доступні</option><option value="mine">Мої завдання</option>
+        <option value="created">Створені мною</option><option value="team">Командні</option>
+      </select></label>
+      <div><label for="task-show">Шоу</label><select id="task-show"><option value="">Усі доступні</option>${optionIds('shows',null,false)}</select></div>
       <label>Статус<select id="task-filter-status"><option value="">Усі</option>
         ${Object.entries(taskStatuses).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}
       </select></label>
@@ -129,13 +139,19 @@ async function renderTasks() {
     <div id="task-results" aria-live="polite">Завантаження…</div>`;
   const results = app.querySelector('#task-results');
   const modesButtons = [...app.querySelectorAll('[data-mode]')];
+  const quickRow=app.querySelector('.task-quick');
+  const filterPanel=app.querySelector('.task-filter-panel');
   const quickButtons = [...app.querySelectorAll('[data-quick]')];
   const query = app.querySelector('#task-query');
   const statusFilter = app.querySelector('#task-filter-status');
   const priority = app.querySelector('#task-priority');
+  const scope=app.querySelector('#task-scope');
+  const show=app.querySelector('#task-show');
   app.querySelector('#add-task').onclick = () => taskForm();
   try {
     const tasks = await readTasks();
+    if (!results.isConnected) return;
+    if (typeof loadTaskParticipantNames==='function') await loadTaskParticipantNames(tasks);
     if (!results.isConnected) return;
     const metrics=app.querySelector('#task-metrics');
     if (metrics) metrics.innerHTML = [
@@ -151,13 +167,27 @@ async function renderTasks() {
       modesButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === taskMode)));
       results.classList.toggle('task-board', taskMode === 'board');
       if(metrics) metrics.hidden=taskMode!=='active';
+      if(taskMode==='calendar'&&document.documentElement.classList.contains('stage-brand')){
+        if(quickRow.parentElement!==filterPanel) filterPanel.querySelector('summary').after(quickRow);
+      }else if(quickRow.parentElement===filterPanel){
+        filterPanel.before(quickRow);
+      }
       const term = query.value.trim().toLocaleLowerCase('uk');
-      const count = [term, priority.value, statusFilter.value, taskQuickFilter !== 'all'].filter(Boolean).length;
+      const count = [term, priority.value, statusFilter.value, scope.value!=='all', show.value, taskQuickFilter !== 'all'].filter(Boolean).length;
       const filterCount = app.querySelector('#task-filter-count');
       filterCount.textContent = count;
       filterCount.hidden = count === 0;
+      const matchesScope=task=>{
+        switch(scope.value){
+          case 'mine': return task.owner_id===me.id;
+          case 'created': return !task.inspection_id&&(task.assigned_by||task.owner_id)===me.id;
+          case 'team': return Boolean(task.assigned_by);
+          default: return true;
+        }
+      };
       const filtered = tasks.filter(task => (taskMode === 'archive' ? task.status === 'done' :
-        taskMode === 'board' || taskMode === 'calendar' || task.status !== 'done') && timeMatch(task) &&
+        taskMode === 'board' || taskMode === 'calendar' || task.status !== 'done') && timeMatch(task) && matchesScope(task) &&
+        (!show.value||task.show_id===show.value) &&
         (!statusFilter.value || task.status === statusFilter.value) && (!priority.value || task.priority === priority.value) &&
         [task.title, task.description, taskNumber(task.id), 'STG-' + String(task.id).padStart(4, '0')].join(' ').toLocaleLowerCase('uk').includes(term));
       results.replaceChildren();
@@ -179,7 +209,8 @@ async function renderTasks() {
           section.ondrop = async event => {
             event.preventDefault();
             const task = tasks.find(item => String(item.id) === event.dataTransfer.getData('application/x-stage-task'));
-            if (!task || task.status === status) return;
+            if (!task || task.inspection_id || task.status===status ||
+              (typeof taskTransitions==='function' && !taskTransitions(task).includes(status))) return;
             try { await saveTask(task, { status }); } catch (error) { fail(error); }
             if (page === 'tasks') await renderTasks();
           };
@@ -202,7 +233,7 @@ async function renderTasks() {
       taskQuickFilter = button.dataset.quick;
       renderResults();
     }; });
-    query.oninput = priority.onchange = statusFilter.onchange = renderResults;
+    query.oninput = priority.onchange = statusFilter.onchange = scope.onchange = show.onchange = renderResults;
     renderResults();
     take(db.rpc('stage_list_reservations')).then(data => {
       bookings = data.reservations.filter(item => ['approved', 'issued'].includes(item.status));
@@ -222,22 +253,31 @@ function showTaskCard(task) {
     taskForm(task);
     return;
   }
+  const mine=task.owner_id===me.id;
+  const personal=!task.assigned_by && !task.inspection_id;
+  const transitions=typeof taskTransitions==='function'?taskTransitions(task):[];
+  const canReview=task.assigned_by===me.id && task.status==='review' && typeof canManageTeamTasks==='function' && canManageTeamTasks();
   const statuses = {doing:'doing',review:'waiting',done:'done',blocked:'blocked'};
   const status = `<span class="stage-pill" data-tone="${statuses[task.status] || ''}">${esc(taskStatuses[task.status] || '—')}</span>`;
   modal.classList.add('stage-task-page');
-  const assignee=task.owner_id===me.id?me.full_name:'';
+  const assignee=mine?me.full_name:task.assignee_name||'';
   modal.innerHTML = `${stageInnerHeader('Закрити завдання')}
     <section class="stage-task-hero"><div class="stage-task-meta">${status}<small>${esc(taskNumber(task.id))}</small></div>
       <h1 id="work-task-title">${esc(task.title)}</h1>
       ${task.description ? `<p>${esc(task.description)}</p>` : ''}
       <div class="stage-task-meta">${task.due_at ? `<span>${ico('calendar')}${esc(taskTimeLabel(task.due_at))}</span>` : ''}
-        <span data-task-priority="${esc(task.priority)}">${ico('flag')}${esc(taskPriorities[task.priority] || '—')}</span></div></section>
+        <span data-task-priority="${esc(task.priority)}">${ico('flag')}${esc(taskPriorities[task.priority] || '—')}</span>
+        ${task.show_id?`<span>${ico('shows')}${esc(nameOf('shows',task.show_id))}</span>`:''}</div></section>
     <div class="stage-section stage-task-assignment"><small>Виконавець</small>
       <div class="stage-task-assignee"><span class="task-avatar" aria-hidden="true">${esc(stageInitials(assignee))}</span><span>${esc(assignee || '—')}</span></div></div>
-    <div data-task-details></div><div data-task-files></div><div data-task-discussion></div><details class="stage-section"><summary>Історія змін</summary><div data-task-history aria-live="polite">Завантаження…</div></details>
+    <div data-task-details></div><div data-task-assets></div><div data-task-files></div><div data-task-discussion></div><details class="stage-section"><summary>Історія змін</summary><div data-task-history aria-live="polite">Завантаження…</div></details>
+    ${task.inspection_id?'<p class="notice">Строк і статус оновлюються під час перевірки майна.</p>':''}
     <div class="stage-task-actions">
-      ${task.owner_id === me.id ? '<button type="button" data-task-edit>Редагувати</button>' : ''}
-      ${task.owner_id === me.id && task.status !== 'done' ? '<button type="button" class="primary" data-task-done>Завершити</button>' : ''}
+      ${mine&&personal ? '<button type="button" data-task-edit>Редагувати</button>' : ''}
+      ${mine&&personal&&task.status!=='done' ? '<button type="button" class="primary" data-task-done>Завершити</button>' : ''}
+      ${task.assigned_by&&transitions.length?`<label>Статус<select data-task-status>${transitions.map(state=>
+        `<option value="${state}" ${task.status===state?'selected':''}>${esc(taskStatuses[state])}</option>`).join('')}</select></label>`:''}
+      ${canReview?'<button type="button" class="primary" data-task-review>Перевірити результат</button>':''}
     </div>`;
   modal.setAttribute('aria-labelledby','work-task-title');
   const panel = modal.querySelector('[data-task-history]');
@@ -253,6 +293,25 @@ function showTaskCard(task) {
     modal.classList.remove('stage-task-page');
     modal.removeAttribute('aria-labelledby');
     taskForm(task);
+  };
+  const change=modal.querySelector('[data-task-status]');
+  if (change) change.onchange=async()=>{
+    change.disabled=true;
+    try {
+      await saveTask(task,{status:change.value});
+      if (change.isConnected && modal.open) modal.close();
+      if (page==='tasks') await renderTasks();
+    } catch(error) {
+      change.disabled=false;
+      change.value=task.status;
+      fail(error);
+    }
+  };
+  const review=modal.querySelector('[data-task-review]');
+  if(review) review.onclick=()=>{
+    modal.close();
+    modal.removeAttribute('aria-labelledby');
+    reviewAssignedTask(task);
   };
   const done = modal.querySelector('[data-task-done]');
   if (done) done.onclick = async () => {
@@ -270,17 +329,70 @@ function showTaskCard(task) {
   modal.showModal();
   renderTaskWorkDetails(task,modal.querySelector('[data-task-details]'),modal.querySelector('[data-task-discussion]'));
   renderTaskFiles(task,modal.querySelector('[data-task-files]'));
+  renderTaskAssets(task,modal.querySelector('[data-task-assets]'));
   take(db.from('stage_task_history').select('changes,created_at').eq('task_id',task.id)
     .order('created_at',{ascending:false}).limit(30)).then(history => {
     if (!panel.isConnected || !modal.open) return;
     panel.innerHTML = history.map(({changes,created_at}) => {
       const before=changes?.before?.status;
       const after=changes?.after?.status;
-      const action = !changes?.before ? 'Створено'
+      const action = changes?.action==='asset_linked'?'Додано майно':!changes?.before ? 'Створено'
         : before !== after ? `Статус змінено на «${taskStatuses[after] || '—'}»` : 'Оновлено';
       return `<p>${esc(action)} <small>${esc(taskDate(created_at))}</small></p>`;
     }).join('') || '<p>Записів поки немає.</p>';
   }).catch(() => { if (panel.isConnected) panel.textContent = 'Не вдалося завантажити історію.'; });
+}
+
+async function renderTaskAssets(task, root) {
+  if(!me.catalogPermissions['assets.view']) return;
+  try{
+    const linked=await take(db.from('stage_task_assets').select('asset_id').eq('task_id',task.id).limit(100));
+    if(!root.isConnected||!modal.open||!linked.length) return;
+    const available=new Map(records.map(asset=>[asset.id,asset]));
+    const assets=linked.map(link=>available.get(link.asset_id)).filter(Boolean);
+    if(!assets.length) return;
+    root.innerHTML='<section class="stage-section"><h3>Майно</h3><div class="stage-task-assets"></div></section>';
+    for(const asset of assets){
+      const button=document.createElement('button');
+      button.type='button';
+      button.innerHTML=`${ico('box')}<span>${esc(displayAssetName(asset))}<small>${esc(asset.inventory_number)}</small></span>`;
+      button.onclick=()=>{modal.close();liveDetail(asset.id);};
+      root.querySelector('.stage-task-assets').append(button);
+    }
+  }catch(error){if(root.isConnected) fail(error)}
+}
+
+async function showTaskAssetPicker(asset){
+  try{
+    const items=await readTasks();
+    if(page!=='detail'||active?.id!==asset.id||modal.open) return;
+    const choices=items.filter(task=>task.owner_id===me.id&&!task.inspection_id&&task.status!=='done'
+      &&(!task.assigned_by||task.status==='doing'));
+    const options=choices.map(task=>`<option value="${esc(task.id)}">${esc(taskNumber(task.id)+' · '+task.title)}</option>`).join('');
+    form('Додати майно в завдання', `<p>${esc(displayAssetName(asset))}</p>
+      ${choices.length?`<label>Моє завдання<select name="task" required>${options}</select></label>`
+        :'<p>Немає доступних завдань для цього майна.</p>'}
+      <button type="button" id="create-linked-task">Створити завдання</button>`,async values=>{
+      try{
+        const task=choices.find(item=>String(item.id)===values.get('task'));
+        if(!task) return false;
+        await linkTaskAsset(task.id,asset);
+        toast('Майно додано в завдання.');
+        return true;
+      }catch(error){
+        if(error.code==='23505') toast('Це майно вже додано в завдання.');
+        else fail(error);
+        return false;
+      }
+    });
+    modal.querySelector('[type=submit]').hidden=!choices.length;
+    modal.querySelector('[type=submit]').textContent='Додати майно';
+    modal.querySelector('#create-linked-task').onclick=()=>{modal.close();taskForm(null,null,asset);};
+  }catch(error){fail(error)}
+}
+
+function linkTaskAsset(id,asset){
+  return take(db.from('stage_task_assets').insert({task_id:id,asset_id:asset.id}));
 }
 
 async function renderTaskWorkDetails(task, root, thread) {
@@ -294,7 +406,7 @@ async function renderTaskWorkDetails(task, root, thread) {
     const editable=task.owner_id===me.id;
     const fields=editable?`<details class="stage-task-add"><summary>＋ Додати пункт</summary><form class="stage-task-input" data-add-step><label>Новий пункт
       <input name="content" maxlength="180" required></label><button type="submit">Додати</button></form></details>`:'';
-    const discussion=editable?`<details class="stage-task-add"><summary>＋ Додати коментар</summary><form class="stage-task-input" data-add-comment><label>Написати коментар
+    const discussion=editable||task.assigned_by===me.id?`<details class="stage-task-add"><summary>＋ Додати коментар</summary><form class="stage-task-input" data-add-comment><label>Написати коментар
       <textarea name="content" maxlength="4000" required></textarea></label><button type="submit">Надіслати</button></form></details>`:'';
     root.innerHTML=`<section class="stage-section">
       <div class="stage-task-meta"><strong>Прогрес</strong><small data-task-count></small></div>
@@ -410,7 +522,7 @@ async function renderTaskFiles(task, root) {
       };
       attachments.append(button);
     }
-    if (task.owner_id!==me.id) return;
+    if (task.owner_id!==me.id || (task.assigned_by && task.status!=='doing')) return;
     const label=document.createElement('label');
     label.className='stage-task-upload';
     label.textContent='Додати фото або документ';
@@ -449,11 +561,14 @@ function localDateValue(value) {
   return new Date(+date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-function taskForm(task, date) {
+function taskForm(task, date, asset) {
   const options = (values, selected) => Object.entries(values).map(([key,label]) =>
     `<option value="${key}" ${selected === key ? 'selected' : ''}>${label}</option>`).join('');
   const branded=document.documentElement.classList.contains('stage-brand');
+  const canAssign=!task&&!asset&&branded&&typeof canManageTeamTasks==='function'&&canManageTeamTasks();
   form(task ? 'Редагувати завдання · '+taskNumber(task.id) : branded?'Створити завдання':'Нове завдання', `
+    ${asset?`<div class="stage-section"><small>Майно</small><p>${esc(displayAssetName(asset))}</p></div>`:''}
+    ${canAssign?'<button type="button" class="stage-assign-open" data-assign-other>Призначити завдання</button>':''}
     <div class="task-editor-block"><label>Назва<input name="title" maxlength="180" required value="${esc(task?.title)}"></label></div>
     <div class="task-editor-block"><label>Опис<textarea name="description" maxlength="8000">${esc(task?.description)}</textarea></label>
     <div class="task-format" role="group" aria-label="Форматування опису">
@@ -494,6 +609,10 @@ function taskForm(task, date) {
       if(branded&&!task){
         const steps=data.getAll('checklist').map(title=>title.trim()).filter(Boolean);
         const failed=[];
+        if(asset){
+          try{await linkTaskAsset(saved.id,asset);}
+          catch{failed.push('майно')}
+        }
         if(steps.length){
           try{await take(db.from('stage_task_steps').insert(steps.map(title=>({task_id:saved.id,title}))));}
           catch{failed.push('чекліст')}
@@ -527,6 +646,7 @@ function taskForm(task, date) {
       attachment.onchange=()=>{attachment.nextElementSibling.textContent=attachment.files[0]?.name||'Вкладень немає';};
     }
   }
+  if(canAssign) modal.querySelector('[data-assign-other]').onclick=()=>{modal.close();teamTaskForm();};
   modal.classList.add('task-editor');
   const viewport = window.visualViewport;
   const fitEditor = () => {
@@ -679,7 +799,7 @@ function renderTaskCalendar(container, tasks, { full = false, bookings = [] } = 
     cell.ondrop = async event => {
       event.preventDefault();
       const task = tasks.find(item => String(item.id) === event.dataTransfer.getData('application/x-stage-task'));
-      if (!task || (!task.starts_at && !task.due_at)) return;
+      if (!task || task.inspection_id || task.assigned_by || (!task.starts_at && !task.due_at)) return;
       const original = new Date(task.starts_at || task.due_at);
       const dateIndex = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
       const change = dateIndex(day) - dateIndex(original);
@@ -843,7 +963,7 @@ function renderTaskCalendar(container, tasks, { full = false, bookings = [] } = 
     agenda.append(heading);
     const { due, reserved } = entries(selected);
     due.forEach(task=>{
-      const entry=taskCard(task,full);
+      const entry=taskCard(task,full,false);
       if(full&&document.documentElement.classList.contains('stage-brand')){
         const time=value=>value?new Date(value).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):'';
         const starts=time(task.starts_at), ends=time(task.due_at);
