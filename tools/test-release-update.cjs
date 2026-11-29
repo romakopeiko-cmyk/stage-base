@@ -9,7 +9,7 @@ const { execFileSync } = require('node:child_process');
 
 async function test() {
   const root = path.join(__dirname,'..');
-  const olderRef = process.env.STAGE_UPDATE_BASE || 'fd078411462ec3a7c3774e2662caeaf745de8937';
+  const olderRef = process.env.STAGE_UPDATE_BASE || 'bc58db532848fe51f08baeba9bd0921cb8b146d1';
   const scripts = ['release.js','offline.js'];
   const older = Object.fromEntries(scripts.map(file => [file,
     execFileSync('git',['show',olderRef+':'+file],{cwd:root,encoding:'utf8'})]));

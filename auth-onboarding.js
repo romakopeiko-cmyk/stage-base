@@ -136,7 +136,7 @@ async function openStageSession() {
   const hash = new URLSearchParams(location.hash.slice(1));
   const query = new URLSearchParams(location.search);
   const mode = hash.get('type');
-  const callback = mode === 'invite' || mode === 'recovery';
+  const callback = mode === 'invite' || mode === 'recovery' || mode === 'email_change';
   const attempt = query.get('stage_invite');
   const setup = attempt ? 'invite' : mode;
   if (callback || attempt || hash.has('error_code') || hash.has('error') || query.has('error_code') || query.has('error')) {
@@ -153,6 +153,11 @@ async function openStageSession() {
     });
     if (error || !data.session) {
       showAuthScreen('invalid');
+      return;
+    }
+    if (setup==='email_change') {
+      await loadLive();
+      if(me){go('profile');toast('Електронну пошту оновлено.');}
       return;
     }
     if (setup==='invite' && !await take(db.rpc('stage_v2_password_setup_allowed',{p_attempt:attempt}))) {
@@ -175,4 +180,71 @@ async function openStageSession() {
   }
   await loadLive();
   if (me) go('tasks');
+}
+
+function changeOwnEmail() {
+  form('Змінити електронну пошту',`<div class="team-form">
+    <p class="team-note">Поточна адреса · ${esc(me.email)}</p>
+    <label>Нова електронна пошта<input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+    <p class="team-note">Підтвердьте зміну за посиланнями, які надійдуть від Stage Base.</p>
+    <p class="team-error" role="alert"></p></div>`, async values=>{
+    const feedback=modal.querySelector('.team-error');
+    const email=values.get('email').trim();
+    if (email.toLowerCase()===me.email.toLowerCase()) {
+      feedback.textContent='Введіть адресу, що відрізняється від поточної.';
+      return false;
+    }
+    try {
+      await take(db.auth.updateUser({email},{emailRedirectTo:new URL('./',location.href).href}));
+      toast('Запит надіслано. Підтвердьте зміну електронної пошти у листах.');
+      return true;
+    } catch(error) {
+      feedback.textContent=error.code==='email_exists'?'Цю адресу вже використовують у Stage Base.'
+        :error.code==='over_email_send_rate_limit'?'Досягнуто ліміту надсилання. Спробуйте пізніше.'
+        :'Не вдалося надіслати підтвердження. Перевірте адресу й підключення.';
+      return false;
+    }
+  },true);
+  modal.querySelector('[type=submit]').textContent='Надіслати підтвердження';
+}
+
+let profileMonitor;
+function resetProfileAccessMonitor(){
+  if (!profileMonitor) return;
+  window.clearInterval(profileMonitor.timer);
+  document.removeEventListener('visibilitychange',profileMonitor.check);
+  modal.removeEventListener('close',profileMonitor.check);
+  profileMonitor=null;
+}
+
+function readProfileAccessStamp(){
+  return take(db.rpc('stage_v3_profile_access_stamp'));
+}
+
+function startProfileAccessMonitor(id,initial){
+  const state={stamp:initial,working:false};
+  const check=async()=>{
+    if(profileMonitor!==state||state.working||document.hidden||me?.id!==id||!navigator.onLine) return;
+    state.working=true;
+    try{
+      const stamp=await readProfileAccessStamp();
+      if(profileMonitor!==state||me?.id!==id||!stamp) return;
+      if(stamp.active===false){
+        await logoutLive(true);
+        toast('Доступ працівника призупинено.');
+      }else if(!state.stamp){
+        state.stamp=stamp;
+      }else if(stamp.revision!==state.stamp.revision&&!modal.open){
+        await take(db.auth.refreshSession());
+        location.reload();
+      }
+    }catch{
+      // A later foreground visit or timer retries after an interrupted request.
+    }finally{state.working=false;}
+  };
+  state.check=check;
+  state.timer=window.setInterval(check,20000);
+  profileMonitor=state;
+  document.addEventListener('visibilitychange',check);
+  modal.addEventListener('close',check);
 }

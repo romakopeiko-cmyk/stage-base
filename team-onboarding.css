@@ -44,9 +44,34 @@
 .stage-brand .team-entry{align-items:flex-start;padding:10px;margin:6px 0}
 .stage-brand #team-add{width:auto;margin:0;min-height:40px}
 #profile-team-count{font-size:.84rem;color:var(--stage-muted);padding:0 10px;margin:4px 0 10px}
-.team-member-menu summary{min-width:42px;min-height:40px}
 .team-profile-data dt{font-size:.8rem;color:var(--stage-muted)}
 .team-profile-data dd{margin:2px 0 8px;overflow-wrap:anywhere}
 .stage-brand .password-field-error{color:var(--stage-red);min-width:0;white-space:normal}
 .password-field-error:empty{display:none}
 .stage-brand .loginfield:has([aria-invalid=true]){outline:1px solid var(--stage-red)}
+
+.stage-brand .stage-heading:has(#team-add) {display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:8px}
+.stage-brand #team-add {border:1px solid var(--stage-yellow);color:#141100;background:var(--stage-yellow);white-space:nowrap;padding-inline:10px;border-radius:var(--stage-radius-pill)}
+#team-add svg {width:16px;height:16px;flex:none}
+.stage-brand #team-members .team-entry,.stage-brand #team-invite-rows .team-entry {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
+.team-entry > div,.stage-profile-identity > div {min-width:0;overflow-wrap:anywhere}
+.team-member-copy .task-avatar{flex:none}
+.stage-brand .team-member-menu {display:grid;place-items:center;width:42px;min-height:42px;padding:0;border:1px solid var(--stage-line);background:var(--stage-surface)}
+.team-member-menu svg{width:19px;height:19px}
+.team-action-panel .team-actions {display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.stage-brand .team-action-panel button {min-height:44px;text-align:start;border-color:var(--stage-line);padding-inline:11px;white-space:normal}
+.stage-brand .team-action-panel .team-danger {color:var(--stage-red);background:transparent}
+.team-destructive-actions {margin-block-start:8px;padding-block-start:8px;border-top:1px solid var(--stage-line)}
+.team-archive-control label {display:flex;align-items:center;gap:8px;font-size:.88rem;padding:6px 0}
+.team-archive-control input {width:auto;accent-color:var(--stage-yellow);margin:0}
+.stage-brand .team-editor-subtitle {margin:0;color:var(--stage-muted);overflow-wrap:anywhere}
+.stage-brand .team-error {color:var(--stage-red)}
+.stage-brand .team-profile-data dd {overflow-wrap:anywhere}
+.stage-brand .team-form :is(button,input):focus:not(:focus-visible),
+.stage-brand :is(.team-member-menu,#team-add):focus:not(:focus-visible) {outline:none}
+.stage-brand .team-form input:is([type=radio],[type=checkbox]) {padding:0}
+
+.stage-brand #team-search:focus-visible,
+.stage-brand .team-form input:focus-visible {outline:1px solid var(--stage-yellow);outline-offset:1px}
+.stage-brand #team-add {min-height:42px;font-size:.88rem}
+.stage-brand .team-filters {flex-wrap:wrap;overflow:visible}

@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | Invite user | Запрошення до Stage Base | [invite.html](../supabase/templates/invite.html) |
 | Reset password | Відновлення пароля Stage Base | [recovery.html](../supabase/templates/recovery.html) |
+| Change email address | Підтвердження електронної пошти Stage Base | [email_change.html](../supabase/templates/email_change.html) |
 
 Якщо Dashboard вимагає власного SMTP, використайте сервер компанії або окремо погодженого постачальника. На сторінці [SMTP Settings у Production](https://supabase.com/dashboard/project/xyjbhmoeczfzxplfvjtu/auth/smtp) увімкніть **Enable custom SMTP** та введіть **Sender email**, **Sender name** (Stage Base by Stage Show Company), **Host**, **Port**, **Username** і **Password** із параметрів постачальника. Використовуйте підтверджену адресу відправника. Секрет SMTP зберігається лише в налаштуваннях Supabase. Вимкніть переписування посилань поштовим провайдером, щоб одноразові посилання Supabase доходили без змін.
 
@@ -19,8 +20,21 @@
 
 [Налаштування SMTP Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
 
-## Порядок публікації 2.2.5
+## Приймання листів
 
-1. Перевірити Site URL і дозволену точну адресу Production.
-2. Застосувати міграцію повторного надсилання за погодженням релізу. Розгорнути нову ревізію Edge Function `stage-v1-invite`.
-3. Опублікувати вебзбірку та перевірити запрошення, повторне надсилання, встановлення пароля і відновлення на контрольному працівнику. Переконатися, що раніше видані обмеження шоу й складів дотримуються.
+1. У **Authentication → Providers → Email** залиште ввімкненим **Secure email change**. За цієї конфігурації адреса змінюється після підтвердження зі старої й нової пошти.
+2. У **Email Templates** збережіть тему та HTML для кожного з трьох сценаріїв. Перевірте, що HTML містить змінну `{{ .ConfirmationURL }}` у кнопці дії.
+3. З тестового акаунта отримайте запрошення, відновіть пароль та змініть пошту. Для зміни адреси відкрийте обидва листи й перевірте нову адресу в профілі. Для запрошення на реальну адресу працівника потрібна доставка поза переліком учасників проєкту Supabase.
+4. У кожному листі звірте відправника, тему, логотип, український текст і адресу повернення до Production.
+
+[Налаштування Email Provider у Production](https://supabase.com/dashboard/project/xyjbhmoeczfzxplfvjtu/auth/providers)
+
+## Повторне автоматичне тестування
+
+Використайте ізольований PostgreSQL зі схемою Production та міграцією `stage_profile_access_2211`, GoTrue 2.177 і PostgREST 13.0.7. Сумісний локальний шлюз `tools/fixtures/profile-local-gateway.cjs` проксіює справжні автентифікацію й REST, виконує чинний обробник запрошень та приймає SMTP-листи в пам’ять. Він є лише тестовим інструментом, із прив’язкою до loopback.
+
+- GoTrue слухає `127.0.0.1:19183`, PostgREST — `127.0.0.1:19184`. Обидва використовують синтетичний JWT-ключ з префіксом `local-synthetic-`. Встановіть для GoTrue Site URL `http://127.0.0.1:19180/`, зовнішній URL `http://127.0.0.1:19180/auth/v1`, SMTP `127.0.0.1:19181`. Для трьох шаблонів використайте URL виду `http://127.0.0.1:19180/supabase/templates/invite.html` та шлях перевірки `/auth/v1/verify`.
+- Запустіть шлюз через Node.js 24 зі змінними `STAGE_LOCAL_AUTH_KEY` та `STAGE_LOCAL_SUPABASE_JS`. Остання вказує на браузерний UMD Supabase JS 2.49.4 із `index.html`.
+- Запустіть `psql -f tools/test-profile-access-2211.sql` і `node tools/test-profile-live.cjs`. Для браузерного тесту задайте `STAGE_LOCAL_AUTH_KEY`, `PGHOST=127.0.0.1`, `PGPORT` і `PGDATABASE` (назва одноразової БД починається зі `stage_`). Можна задати `STAGE_LOCAL_PSQL` і `STAGE_PROFILE_SCREENSHOTS`.
+
+Локальний тест підтверджує формування й доставку оформлених листів через GoTrue в контрольний SMTP. Фактичну конфігурацію пошти в Production перевіряють окремим надсиланням після налаштування в Dashboard.
