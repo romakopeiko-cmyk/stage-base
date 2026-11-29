@@ -104,7 +104,7 @@ function fixture() {
 async function test() {
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
   try {
-    for(const width of [320,390,834,1440]){
+    for(const width of (process.env.STAGE_WIDTHS||'320,390,834,1440').split(',').map(Number)){
       const page=await browser.newPage({viewport:{width,height:800},isMobile:width<600,hasTouch:width<=834});
       const errors=[];
       page.on('pageerror',error=>errors.push(error.message));
@@ -262,7 +262,7 @@ async function test() {
       await page.close();
     }
   } finally {await browser.close();}
-  console.log('PASS BRAND MASTER workflow on 320, 390, 834 and 1440px');
+  console.log('PASS BRAND MASTER workflow on '+(process.env.STAGE_WIDTHS||'320,390,834,1440')+' px');
 }
 
 test().catch(error=>{console.error(error);process.exitCode=1;});

@@ -75,8 +75,8 @@ function fixture(signedIn) {
       stage_v1_invitation_options:{permissions:[{code:'assets.view',name:'Перегляд каталогу'},{code:'assets.edit',name:'Редагування майна'}],invitations:[],shows,warehouses},
       stage_v1_catalog_members:[
         {id:userId,name:'Марія Дорошенко',email:'fixture@example.invalid',job:'Продюсер',admin:true,active:true},
-        {id:ids[14],name:'Андрій Коваленко',email:'andriy@example.invalid',job:'Реквізитор',admin:false,active:true},
-        {id:ids[15],name:'Олег Савчук',email:'oleh@example.invalid',job:'Комірник',admin:false,active:false}
+        {id:ids[14],name:'Андрій Коваленко',email:'andriy@example.invalid',job:'Реквізитор',admin:false,active:true,editable:true,actions:['assets.view'],shows:[showId],warehouses:[warehouseId]},
+        {id:ids[15],name:'Олег Савчук',email:'oleh@example.invalid',job:'Комірник',admin:false,active:false,editable:true,actions:[],shows:[],warehouses:[]}
       ]
     })[name]??false}),
     storage:{from:()=>({
@@ -206,4 +206,5 @@ async function capture() {
   }finally{await browser.close();}
 }
 
-capture().catch(error=>{console.error(error);process.exitCode=1;});
+module.exports={fixture};
+if(require.main===module) capture().catch(error=>{console.error(error);process.exitCode=1;});
