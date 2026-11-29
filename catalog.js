@@ -251,16 +251,23 @@ function liveResults() {
   const container=document.querySelector('#liveresults');
   if(!container) return;
   const query=catalog.query.trim().toLocaleLowerCase('uk');
-  const matching=catalogRows().map(asset=>({asset,name:displayAssetName(asset)})).filter(({asset:a,name})=>{
-    const searchable=[name,a.name,a.inventory_number,a.qr_code,a.material,a.color,a.show_hint,a.warehouse_hint,a.category_hint,...(a.tags||[])];
-    return searchable.join(' ').toLocaleLowerCase('uk').includes(query)
+  const aiTerms=aiSearchTerms.map(term=>term.toLocaleLowerCase('uk'));
+  const matching=catalogRows().map(a=>{
+    const name=displayAssetName(a);
+    const searchable=[name,a.name,a.inventory_number,a.qr_code,a.material,a.color,a.description,a.show_hint,a.warehouse_hint,a.category_hint,
+      nameOf('categories',a.category_id),nameOf('shows',a.show_id),nameOf('warehouses',a.warehouse_id),...(a.tags||[])]
+      .join(' ').toLocaleLowerCase('uk');
+    return {asset:a,name,searchable,score:aiTerms.filter(term=>searchable.includes(term)).length};
+  }).filter(({asset:a,searchable,score})=>{
+    return searchable.includes(query) && (!aiTerms.length || score>0)
       && (!catalog.category || a.category_id===catalog.category)
       && (!catalog.show || a.show_id===catalog.show)
       && (!catalog.warehouse || a.warehouse_id===catalog.warehouse)
       && (!catalog.condition || a.condition===catalog.condition);
   });
   const sort=catalog.sort;
-  matching.sort(({asset:a,name:an},{asset:b,name:bn})=>{
+  matching.sort(({asset:a,name:an,score:as},{asset:b,name:bn,score:bs})=>{
+    if(aiTerms.length && as!==bs) return bs-as;
     const ordering=sort==='name' ? catalogComparison.compare(an,bn)
       : sort.endsWith('_at') ? (Date.parse(b[sort])||0)-(Date.parse(a[sort])||0)
       : catalogComparison.compare(a[sort]??'',b[sort]??'');
@@ -311,6 +318,9 @@ function renderCatalog() {
   app.innerHTML=`
     <div class="catalog-title"><h1>Каталог майна</h1>${createOK()?'<button class="primary catalog-add" id="catalog-add" aria-label="Додати майно">＋ <span>Додати</span></button>':''}</div>
     <div class="catalog-search" ${catalog.query?'':'hidden'}><input type="search" aria-label="Пошук майна" placeholder="Назва, номер, тег" value="${esc(catalog.query)}"></div>
+    <div class="catalog-ai-actions">
+      <button type="button" id="catalog-ai-open" aria-haspopup="dialog" hidden>${ico('search')} Пошук з AI</button>
+      ${aiSearchTerms.length?`<button type="button" id="catalog-ai-clear">Очистити AI-пошук ×</button>`:''}</div>
     <div class="catalog-filter-bar"><div class="catalog-quick" aria-label="Швидкі фільтри">
       <span id="livecount" aria-live="polite"></span>${catalogFields.map(([key])=>`<div class="catalog-quick-group">
       <button type="button" data-quick-filter="${key}" aria-haspopup="dialog">
@@ -332,7 +342,16 @@ function renderCatalog() {
   const add=app.querySelector('#catalog-add');
   if(add) add.onclick=()=>liveForm();
   app.querySelector('#catalog-filters').onclick=()=>showCatalogFilters();
-  app.querySelector('input[type=search]').oninput=e=>applyCatalogFilters({query:e.target.value});
+  app.querySelector('input[type=search]').oninput=e=>{
+    aiSearchTerms=[];
+    app.querySelector('#catalog-ai-clear')?.remove();
+    applyCatalogFilters({query:e.target.value});
+  };
+  const assistant=app.querySelector('#catalog-ai-open');
+  assistant.onclick=openCatalogAssistant;
+  checkCatalogAssistant(assistant);
+  const clearAI=app.querySelector('#catalog-ai-clear');
+  if(clearAI) clearAI.onclick=()=>{aiSearchTerms=[];clearAI.remove();applyCatalogFilters({});};
   app.querySelector('#catalog-sort').onclick=()=>openCatalogChooser('sort');
   for(const button of app.querySelectorAll('[data-quick-filter]')) button.onclick=()=>openCatalogChooser(button.dataset.quickFilter);
   for(const button of app.querySelectorAll('[data-clear-filter]')) button.onclick=()=>{
@@ -376,7 +395,77 @@ function locationMetrics(counts) {
     <div class="stage-section"><small>За джерелом Excel</small><strong>${counts.imported}</strong></div></div>`;
 }
 
-const showStateLabels={active:'Активне',planned:'Підготовка',archived:'Архів',completed:'Завершене'};
+const locationReadFields={
+  shows:'id,name,status,description,cover_url,venue,starts_on,ends_on,revision',
+  warehouses:'id,name,address,description,is_active,kind,cover_url,revision'
+};
+const showStateLabels={active:'Активне',planned:'Підготовка',paused:'Призупинено',archived:'Архів'};
+const warehouseKindLabels={main:'Основний',mobile:'Виїзний',archive:'Архів'};
+const locationDateFormat=new Intl.DateTimeFormat('uk-UA',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+
+function showDateRange(entry){
+  if(entry.starts_on && entry.ends_on) return locationDateFormat.formatRange(new Date(entry.starts_on),new Date(entry.ends_on));
+  if(entry.starts_on) return 'З '+locationDateFormat.format(new Date(entry.starts_on));
+  if(entry.ends_on) return 'До '+locationDateFormat.format(new Date(entry.ends_on));
+  return '';
+}
+
+function canSaveLocation(table,action){
+  return me?.catalogPermissions?.[table+'.view']===true&&me.catalogPermissions[table+'.'+action]===true;
+}
+
+function renderLocationHeader(){
+  const add=document.querySelector('#stage-location-add');
+  add.hidden=page!=='shows'||!canSaveLocation(locationTab,'create');
+  if(add.hidden) return;
+  add.setAttribute('aria-label',locationTab==='shows'?'Додати шоу':'Додати склад');
+  add.onclick=()=>locationEditor(locationTab);
+}
+
+function locationEditor(table,entry){
+  const show=table==='shows';
+  if(!canSaveLocation(table,entry?'edit':'create')) return;
+  const options=(list,selected)=>Object.entries(list).map(([value,label])=>
+    `<option value="${value}" ${value===selected?'selected':''}>${label}</option>`).join('');
+  const title=show?(entry?'Редагувати шоу':'Нове шоу'):(entry?'Редагувати склад':'Новий склад');
+  form(title,`
+    <div class="task-editor-block"><label>Назва<input name="name" maxlength="160" required value="${esc(entry?.name)}"></label></div>
+    <div class="task-editor-block"><label>Опис<textarea name="description" maxlength="5000">${esc(entry?.description)}</textarea></label></div>
+    ${show?`<div class="task-editor-block"><label>Стан<select name="status">${options(showStateLabels,entry?.status??'planned')}</select></label>
+      <label>Локація<input name="venue" maxlength="240" value="${esc(entry?.venue)}"></label></div>
+      <div class="task-editor-pair">
+        <div class="task-editor-block"><label>Початок<input name="starts" type="date" value="${esc(entry?.starts_on)}"></label></div>
+        <div class="task-editor-block"><label>Завершення<input name="ends" type="date" value="${esc(entry?.ends_on)}"></label></div>
+      </div>`:
+      `<div class="task-editor-block"><label>Тип складу<select name="kind"><option value="">Не вказано</option>${options(warehouseKindLabels,entry?.kind)}</select></label>
+      <label>Адреса<input name="address" maxlength="300" value="${esc(entry?.address)}"></label></div>`}
+    <div class="task-editor-block"><label>Обкладинка<input name="cover" type="url" inputmode="url" autocomplete="off" placeholder="https://" maxlength="2048" value="${esc(entry?.cover_url)}"></label></div>
+    <p class="location-form-error" data-location-error role="alert"></p>`,async values=>{
+    try{
+      const value=key=>values.get(key)?.trim()||null;
+      const params={p_id:entry?.id??null,p_revision:entry?.revision??null,p_name:value('name'),
+        p_description:value('description'),p_cover_url:value('cover')};
+      if(show) Object.assign(params,{p_status:value('status'),p_venue:value('venue'),p_starts:value('starts'),p_ends:value('ends')});
+      else Object.assign(params,{p_kind:value('kind'),p_address:value('address')});
+      const savedId=await take(db.rpc(show?'stage_save_show':'stage_save_warehouse',params));
+      try{
+        const saved=await take(db.from(table).select(locationReadFields[table]).eq('id',savedId).single());
+        refs[table]=[...(refs[table]||[]).filter(row=>row.id!==saved.id),saved].sort((a,b)=>a.name.localeCompare(b.name,'uk'));
+        selectedLocation={table,entry:saved};
+        page='location-detail';
+        toast(show?'Шоу збережено.':'Склад збережено.');
+      }catch{
+        toast('Зміни збережено. Оновіть сторінку, щоб побачити картку.');
+      }
+      return true;
+    }catch(error){
+      modal.querySelector('[data-location-error]').textContent=error.message||'Не вдалося зберегти зміни.';
+      return false;
+    }
+  },true);
+  modal.querySelector('form').classList.add('stage-task-form','location-editor');
+}
+
 function locationCover(parent,entry) {
   const cover=document.createElement('div');
   cover.className='location-cover';
@@ -384,7 +473,7 @@ function locationCover(parent,entry) {
   if(entry.cover_url){
     try {
       const url=new URL(entry.cover_url);
-      if(url.protocol==='https:'){
+      if(url.protocol==='https:'&&!url.username&&!url.password){
         const image=document.createElement('img');
         image.alt='';
         image.loading='lazy';
@@ -400,22 +489,25 @@ function locationCover(parent,entry) {
 
 function renderCatalogLocations() {
   const warehouse=locationTab==='warehouses';
-  const statusFilters=warehouse?{all:'Усі склади',active:'Активні',archived:'Архів'}:
+  const statusFilters=warehouse?{all:'Усі склади',main:'Основні',mobile:'Виїзні',archive:'Архів'}:
     {all:'Усі шоу',active:'Активні',planned:'Підготовка',archived:'Архів'};
+  const filterIcons={all:warehouse?'catalog':'shows',main:'home',mobile:'transfer',archive:'box',active:'check',planned:'calendar',archived:'box'};
   const entries=refs[locationTab]||[];
-  const stateOf=entry=>warehouse?(entry.is_active===false?'archived':'active'):entry.status;
-  app.innerHTML=`<h1>${warehouse?'Склади':'Список шоу'}</h1><div class="stage-segments location-tabs" role="group" aria-label="Місця">
-    ${Object.entries(locationSections).map(([table,section])=>`<button type="button" data-location-tab="${table}"
-      aria-pressed="${locationTab===table}">${section.title}</button>`).join('')}</div>
+  const stateOf=entry=>warehouse?(entry.kind||(entry.is_active===false?'archive':null)):entry.status;
+  const otherTable=warehouse?'shows':'warehouses';
+  if(!warehouse&&entries.some(entry=>entry.status==='paused')) statusFilters.paused='Призупинені';
+  app.innerHTML=`<div class="location-list-heading"><h1>${warehouse?'Склади':'Список шоу'}</h1>
+    ${me?.catalogPermissions?.[otherTable+'.view']? `<button type="button" data-location-tab="${otherTable}">${locationSections[otherTable].title}</button>`:''}</div>
     <div class="location-search" hidden><input type="search" id="locations-search" aria-label="Пошук шоу або складу" placeholder="Пошук за назвою"></div>
     <div class="location-filters" role="group" aria-label="Стани">
      ${Object.entries(statusFilters).map(([status,title])=>`<button type="button" data-location-status="${status}"
-      aria-pressed="${status===locationStatus}">${title} (${status==='all'?entries.length:entries.filter(item=>stateOf(item)===status).length})</button>`).join('')}
+      aria-pressed="${status===locationStatus}">${ico(filterIcons[status]||'calendar')}${title} (${status==='all'?entries.length:entries.filter(item=>stateOf(item)===status).length})</button>`).join('')}
     </div><p id="location-load" class="catalog-status" aria-live="polite"></p><div id="catalog-locations" class="catalog-location-list"></div>
     ${warehouse?`<section class="stage-section"><h2 class="location-compact-heading">Загалом на складах</h2><div id="warehouse-summary"></div></section>
        <h2 class="location-compact-heading">Швидкі дії</h2><div class="location-quick">
        <button type="button" onclick="go('lookup')">${ico('lookup')} Сканувати майно</button>
-       <button type="button" onclick="go('reservations')">${ico('calendar')} Бронювання</button></div>`:''}`;
+       ${me?.catalogPermissions?.['movements.transfer']?`<button type="button" onclick="go('stock')">${ico('transfer')} Переміщення між складами</button>`:''}
+       ${me?.catalogPermissions?.['inventory.view']?`<button type="button" onclick="go('inventory')">${ico('clipboard')} Інвентаризація</button>`:''}</div>`:''}`;
   const root=app.querySelector('#catalog-locations');
   const search=app.querySelector('#locations-search');
   const update=()=>{
@@ -424,22 +516,37 @@ function renderCatalogLocations() {
     for(const entry of entries) {
       if(!entry.name.toLocaleLowerCase('uk').includes(query) || (locationStatus!=='all'&&locationStatus!==stateOf(entry))) continue;
       const counts=locationCounts(locationTab,entry.id);
+      const card=document.createElement('article');
+      card.className='card catalog-location-entry';
       const button=document.createElement('button');
       button.type='button';
-      button.className='card catalog-location-card';
+      button.className='catalog-location-card';
       const show=locationTab==='shows';
-      const state=show?showStateLabels[entry.status]:entry.is_active===false?'Архів':'';
+      const state=show?showStateLabels[entry.status]:warehouseKindLabels[stateOf(entry)]||(entry.is_active===false?'Архів':'');
+      const dates=show?showDateRange(entry):'';
+      const place=show?entry.venue:entry.address;
       button.innerHTML=`<span class="location-card-copy"><strong>${esc(entry.name)}</strong>
         ${state?`<span class="stage-pill" data-tone="${entry.status==='active'?'done':entry.status==='planned'?'waiting':''}">${state}</span>`:''}
-        ${!show&&entry.address?`<small>${ico('pin')}${esc(entry.address)}</small>`:''}
-        <small>${ico('box')}${counts.verified+counts.unverified+counts.imported} позицій</small></span>
+        ${dates?`<small>${ico('calendar')}${esc(dates)}</small>`:''}
+        ${place?`<small>${ico('pin')}${esc(place)}</small>`:''}
+        ${warehouse || !dates&&!place ?`<small>${ico('box')}${counts.verified+counts.unverified+counts.imported} позицій</small>`:''}</span>
         <span aria-hidden="true">›</span>`;
       locationCover(button,entry);
       button.onclick=()=>{
         selectedLocation={table:locationTab,entry};
         go('location-detail');
       };
-      root.append(button);
+      card.append(button);
+      if(canSaveLocation(locationTab,'edit')){
+        const edit=document.createElement('button');
+        edit.type='button';
+        edit.className='location-quick-edit';
+        edit.setAttribute('aria-label','Редагувати '+entry.name);
+        edit.innerHTML=ico('more');
+        edit.onclick=()=>locationEditor(locationTab,entry);
+        card.append(edit);
+      }
+      root.append(card);
     }
     if(!root.children.length) root.textContent='Немає доступних записів за цим пошуком.';
     const summary=app.querySelector('#warehouse-summary');
@@ -455,6 +562,7 @@ function renderCatalogLocations() {
   for(const button of app.querySelectorAll('[data-location-tab]')) button.onclick=()=>{
     locationTab=button.dataset.locationTab;
     locationStatus='all';
+    renderLocationHeader();
     renderCatalogLocations();
   };
   const statuses=[...app.querySelectorAll('[data-location-status]')];
@@ -472,12 +580,26 @@ function renderLocationDetail() {
   const {table,entry}=selectedLocation;
   const section=locationSections[table];
   const show=table==='shows';
-  app.innerHTML=`<div id="location-cover"></div><h1>${esc(entry.name)}</h1><div id="location-information" aria-live="polite"></div>
-    <div id="location-summary"></div><div class="stage-task-actions">
-      <button class="primary" type="button" id="location-collection">Переглянути майно</button>
-    </div><div id="location-related"></div><p id="location-catalog-load" class="catalog-status"></p>`;
+  app.innerHTML=`<div id="location-cover"></div>
+    <div class="location-detail-heading"><h1>${esc(entry.name)}</h1>
+      ${canSaveLocation(table,'edit')?`<button type="button" id="location-edit">${ico('tool')} Редагувати</button>`:''}</div>
+    <div id="location-meta"></div>
+    <div class="location-detail-actions">
+      ${show?`<button type="button" aria-current="page" id="location-overview">${ico('list')} Огляд</button>
+        <button type="button" id="location-tasks">${ico('calendar')} Завдання</button>`:''}
+      <button type="button" id="location-collection">${ico('box')} Переглянути майно</button>
+    </div>
+    <div id="location-information" aria-live="polite"></div>
+    <div id="location-summary"></div><div id="location-related"></div><p id="location-catalog-load" class="catalog-status"></p>`;
+  const edit=app.querySelector('#location-edit');
+  if(edit) edit.onclick=()=>locationEditor(table,entry);
+  if(show){
+    app.querySelector('#location-overview').onclick=()=>app.querySelector('#location-information').scrollIntoView({block:'nearest'});
+    app.querySelector('#location-tasks').onclick=()=>showLocationTasks(entry,false);
+  }
   app.querySelector('#location-collection').onclick=()=>{
     catalog.query='';
+    aiSearchTerms=[];
     for(const [field] of catalogFields) catalog[field]='';
     catalog[section.filter]=entry.id;
     catalogVisible=36;
@@ -504,10 +626,25 @@ function renderLocationDetail() {
   update();
   fetchImportedCatalog(app.querySelector('#location-catalog-load'),update);
   const info=app.querySelector('#location-information');
-  const state=show?showStateLabels[entry.status]:entry.is_active===false?'Архів':'';
-  if(show) locationCover(app.querySelector('#location-cover'),entry);
-  if(state||entry.description||entry.address) info.innerHTML=`<section class="stage-section">
-   ${state?`<span class="stage-pill" data-tone="${entry.status==='active'?'done':''}">${state}</span>`:''}
-   ${!show&&entry.address?`<p>${esc(entry.address)}</p>`:''}
-   ${entry.description?`<p>${esc(entry.description)}</p>`:''}</section>`;
+  const state=show?showStateLabels[entry.status]:warehouseKindLabels[entry.kind]||(entry.is_active===false?'Архів':'');
+  const dates=show?showDateRange(entry):'';
+  const place=show?entry.venue:entry.address;
+  if(show||entry.cover_url) locationCover(app.querySelector('#location-cover'),entry);
+  app.querySelector('#location-meta').innerHTML=`
+    ${state?`<span class="stage-pill" data-tone="${entry.status==='active'?'done':entry.status==='planned'?'waiting':''}">${state}</span>`:''}
+    <div>${dates?`<span>${ico('calendar')}${esc(dates)}</span>`:''}${place?`<span>${ico('pin')}${esc(place)}</span>`:''}</div>`;
+  info.innerHTML=`
+    ${entry.description?`<section class="stage-section"><h2>Опис</h2><p>${esc(entry.description)}</p></section>`:''}
+    ${show?`<section class="stage-section location-schedule">
+       <div><h2>Графік</h2><button type="button" id="location-calendar">${ico('calendar')} Дивитись календар</button></div>
+       ${dates?`<p>${esc(dates)}</p>`:'<p>Дати ще не визначено.</p>'}
+     </section>`:''}`;
+  if(show) app.querySelector('#location-calendar').onclick=()=>showLocationTasks(entry,true);
+}
+
+function showLocationTasks(entry,wantCalendar){
+  taskShowFilter=entry.id;
+  taskMode=wantCalendar?'calendar':'active';
+  if(wantCalendar&&entry.starts_on) calendarDate=new Date(entry.starts_on+'T12:00:00');
+  go('tasks');
 }

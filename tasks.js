@@ -16,6 +16,7 @@ const taskTimeLabel = value => {
 };
 const taskNumber = id => 'SB-' + String(id).padStart(3, '0');
 let taskMode = 'active';
+let taskShowFilter = '';
 let taskQuickFilter = 'all';
 let taskBoardScroll = 0;
 let calendarMode = document.documentElement.classList.contains('stage-brand') ? 'month' : 'week';
@@ -147,6 +148,7 @@ async function renderTasks() {
   const priority = app.querySelector('#task-priority');
   const scope=app.querySelector('#task-scope');
   const show=app.querySelector('#task-show');
+  show.value=taskShowFilter;
   app.querySelector('#add-task').onclick = () => taskForm();
   try {
     const tasks = await readTasks();
@@ -220,7 +222,7 @@ async function renderTasks() {
         return;
       }
       if (taskMode === 'calendar') {
-        renderTaskCalendar(results, filtered, { full: true, bookings });
+        renderTaskCalendar(results, filtered, {full:true,bookings:show.value?bookings.filter(item=>item.show_id===show.value):bookings});
         return;
       }
       filtered.forEach(task => results.append(taskCard(task)));
@@ -233,7 +235,8 @@ async function renderTasks() {
       taskQuickFilter = button.dataset.quick;
       renderResults();
     }; });
-    query.oninput = priority.onchange = statusFilter.onchange = scope.onchange = show.onchange = renderResults;
+    query.oninput = priority.onchange = statusFilter.onchange = scope.onchange = renderResults;
+    show.onchange=()=>{taskShowFilter=show.value;renderResults();};
     renderResults();
     take(db.rpc('stage_list_reservations')).then(data => {
       bookings = data.reservations.filter(item => ['approved', 'issued'].includes(item.status));
@@ -506,6 +509,24 @@ async function renderTaskFiles(task, root) {
       button.type='button';
       button.className='stage-attachment';
       button.innerHTML=`${ico('document')}<span>${esc(name)}</span>`;
+      const raster=['image/jpeg','image/png','image/webp','image/gif'];
+      if(raster.includes(file.metadata?.mimetype)&&typeof storage.createSignedUrl==='function'){
+        const preview=new IntersectionObserver(entries=>{
+          if(!entries.some(entry=>entry.isIntersecting)) return;
+          preview.disconnect();
+          take(storage.createSignedUrl(prefix+'/'+file.name,60)).then(result=>{
+            if(!button.isConnected||!modal.open) return;
+            const image=document.createElement('img');
+            image.alt='';
+            image.draggable=false;
+            image.src=result.signedUrl;
+            button.prepend(image);
+          }).catch(()=>{});
+        });
+        preview.observe(button);
+        modal.addEventListener('close',()=>preview.disconnect(),{once:true});
+      }
+
       button.onclick=async()=>{
         button.disabled=true;
         try {
@@ -606,6 +627,7 @@ function taskForm(task, date, asset) {
         return false;
       }
       const saved=await saveTask(task, values);
+      if(!task) taskShowFilter='';
       if(branded&&!task){
         const steps=data.getAll('checklist').map(title=>title.trim()).filter(Boolean);
         const failed=[];

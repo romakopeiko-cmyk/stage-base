@@ -83,14 +83,20 @@ async function renderTeamOnboarding() {
   const pending = data.invitations.filter(invitation=>invitation.status==='pending' && Date.parse(invitation.expires_at)>Date.now()).length;
   app.innerHTML = `<div class="stage-heading"><h1>Команда</h1>
     <button type="button" id="team-invitations">Запрошення <span class="team-count">${pending}</span></button></div>
-    <input type="search" id="team-search" aria-label="Пошук працівника" placeholder="Ім’я, посада або пошта">
-    <div class="stage-segments" role="group" aria-label="Статус працівника">
-    <button type="button" data-team-filter="all" aria-pressed="true">Усі</button>
+    <p class="team-intro">Працівники та їхні права доступу.</p>
+    <div class="location-search" hidden><input type="search" id="team-search" aria-label="Пошук працівника" placeholder="Ім’я, посада або пошта"></div>
+    <div class="location-filters team-filters" role="group" aria-label="Статус працівника">
+    <button type="button" data-team-filter="all" aria-pressed="true">${ico('people')} Усі (${members.length})</button>
+    <button type="button" data-team-filter="admin" aria-pressed="false">${ico('lock')} Адміністратори</button>
     <button type="button" data-team-filter="active" aria-pressed="false">Активні</button>
     <button type="button" data-team-filter="inactive" aria-pressed="false">Деактивовані</button></div>
     <section id="team-members"></section><p class="team-note" id="team-empty" hidden>Працівників не знайдено.</p>
-    <button type="button" class="full" id="team-add">＋ Запросити працівника</button><section id="invitation-list"><h2>Запрошення</h2></section>`;
+    <button type="button" class="full" id="team-add">${ico('people')} <strong>Запросити працівника</strong><span aria-hidden="true">›</span></button><section id="invitation-list"><h2>Запрошення</h2></section>`;
   app.querySelector('#team-add').onclick = () => onboardingForm(data);
+  const add=document.querySelector('#stage-location-add');
+  add.hidden=false;
+  add.setAttribute('aria-label','Відкрити нове запрошення');
+  add.onclick=()=>onboardingForm(data);
   app.querySelector('#team-invitations').onclick = () => app.querySelector('#invitation-list').scrollIntoView();
   const memberList = app.querySelector('#team-members');
   const search = app.querySelector('#team-search');
@@ -100,9 +106,10 @@ async function renderTeamOnboarding() {
     const entry = document.createElement('article');
     entry.className = 'card team-entry';
     entry.dataset.active=String(member.active);
+    entry.dataset.admin=String(member.admin);
     entry.dataset.search=[member.name,member.email,member.job].join(' ').toLocaleLowerCase('uk');
     entry.innerHTML = `<div class="team-member-copy"><span class="task-avatar" aria-hidden="true">${esc(stageInitials(member.name||member.email||''))}</span><div><strong>${esc(member.name)}</strong>${member.job?'<p>'+esc(member.job)+'</p>':''}
-      <p>${esc(member.email)}</p><p class="team-note">${member.active?'Активний':'Деактивований'}${member.admin?' · Системний адміністратор':''}</p></div></div>
+      <p>${esc(member.email)}</p><span class="stage-pill" data-tone="${member.admin?'waiting':member.active?'doing':'blocked'}">${member.admin?'Адміністратор':member.active?'Активний':'Деактивований'}</span></div></div>
       <details class="team-member-menu"><summary aria-label="Дії працівника">${ico('more')}</summary><div class="team-actions"></div></details>`;
     const actions = entry.querySelector('.team-actions');
     if (!member.admin) addTeamAction(actions,'Права доступу',()=>editCatalogMember(member,data));
@@ -122,8 +129,9 @@ async function renderTeamOnboarding() {
     const query=search.value.trim().toLocaleLowerCase('uk');
     let shown=0;
     for (const entry of memberList.children) {
-      entry.hidden=!entry.dataset.search.includes(query)
-        || (filter!=='all' && (entry.dataset.active==='true')!==(filter==='active'));
+      const matches=filter==='all'||(filter==='admin'?entry.dataset.admin==='true':
+        (entry.dataset.active==='true')===(filter==='active'));
+      entry.hidden=!entry.dataset.search.includes(query)||!matches;
       if (!entry.hidden) shown++;
     }
     app.querySelector('#team-empty').hidden=shown!==0;

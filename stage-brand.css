@@ -580,3 +580,63 @@ html.stage-brand {
 .stage-brand .asset-kit-summary .stage-section {min-height:47px;padding:6px 8px}
 .stage-brand .stage-calendar-panel + div .task-card-open {min-height:62px}
 .stage-brand .stage-task-page .stage-task-actions {position:sticky;bottom:0;z-index:1;padding:7px 0;background:var(--stage-bg)}
+
+.stage-brand #stage-location-add {width:28px;height:28px;min-height:28px;padding:5px;border-radius:50%;background:var(--stage-yellow);color:#171300}
+.stage-brand #stage-location-add svg {width:18px;height:18px}
+.location-list-heading,.location-detail-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 11px}
+.location-list-heading h1,.location-detail-heading h1 {margin:0}
+.stage-brand .location-list-heading button {padding:4px 9px;margin:0;border-radius:18px;background:transparent;border:1px solid var(--stage-line);font-size:11px}
+.stage-brand .location-filters button {display:inline-flex;align-items:center;gap:4px;min-height:29px;padding:4px 8px}
+.location-filters svg,.location-detail-actions svg {width:13px;height:13px;flex:none}
+.stage-brand .catalog-location-entry {position:relative;padding:0;margin:0;overflow:hidden}
+.stage-brand .catalog-location-entry .catalog-location-card {width:100%;background:none;min-height:104px;padding:8px;grid-template-columns:minmax(69px,34%) minmax(0,1fr) 14px}
+.stage-brand .catalog-location-entry .location-quick-edit {position:absolute;top:4px;right:4px;display:grid;place-items:center;width:35px;height:32px;margin:0;padding:6px;background:transparent}
+.location-quick-edit svg {width:17px;height:17px}
+.location-card-copy {padding-right:7px}
+.location-card-copy strong {font-size:14px}
+.location-card-copy .stage-pill {font-size:11px;border-radius:12px;padding:3px 8px}
+#location-cover .location-cover {aspect-ratio:2.12;margin-bottom:9px}
+.location-detail-heading {margin-bottom:4px}
+.stage-brand .location-detail-heading button {background:var(--stage-yellow-soft);color:var(--stage-yellow);border-radius:20px;flex:none;padding:6px 8px;margin:0;font-size:11px}
+.location-detail-heading svg {width:13px;height:13px;vertical-align:middle}
+#location-meta .stage-pill {font-size:11px}
+#location-meta > div {display:flex;flex-wrap:wrap;gap:7px 15px;margin:8px 0;font-size:12px}
+#location-meta > div:empty {display:none}
+#location-meta div span {display:inline-flex;align-items:center;gap:5px}
+#location-meta svg,.location-schedule svg {width:14px;height:14px}
+.location-detail-actions {display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 11px}
+.stage-brand .location-detail-actions button {display:flex;align-items:center;justify-content:center;gap:4px;font-size:11px;min-height:33px;padding:4px 8px;margin:0;border:1px solid var(--stage-line);border-radius:18px}
+.stage-brand .location-detail-actions button[aria-current] {background:var(--stage-yellow);color:#171300;border-color:var(--stage-yellow)}
+#location-information h2 {margin:0 0 4px;font-size:14px}
+#location-information p {margin:0;color:var(--stage-muted);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.location-schedule > div {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.stage-brand .location-schedule button {margin:0 0 4px;padding:4px 0;background:transparent;color:var(--stage-yellow);display:flex;align-items:center;gap:5px;font-size:11px}
+.location-form-error {color:var(--stage-red)}
+.stage-brand .location-quick {grid-template-columns:repeat(3,minmax(0,1fr))}
+.stage-brand .location-quick button {font-size:11px;padding:8px;overflow-wrap:anywhere}
+.catalog-ai-actions:not(:has(button:not([hidden]))) {display:none}
+.catalog-ai-actions {display:flex;flex-wrap:wrap;gap:5px}
+.stage-brand .catalog-ai-actions button {display:inline-flex;align-items:center;gap:5px;border:1px solid var(--stage-line);border-radius:18px;background:transparent;font-size:12px;padding:6px 8px;margin:0}
+.catalog-ai-actions svg {width:14px;height:14px}
+.scan-heading {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.stage-brand #camera-torch {display:grid;place-items:center;width:35px;height:35px;padding:6px;margin:0;border:1px solid var(--stage-line);border-radius:50%;background:transparent}
+.stage-brand #camera-torch[aria-pressed="true"] {color:var(--stage-yellow);border-color:var(--stage-yellow)}
+#camera-torch svg {width:18px;height:18px}
+.stage-attachment:has(img) {position:relative;overflow:hidden;align-content:end}
+.stage-attachment img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage-attachment:has(img) > svg {display:none}
+.stage-attachment:has(img) > span {position:relative;z-index:1;background:#070707b0;border-radius:5px;padding:2px 4px}
+.inbox-tabs {margin:0 0 12px}
+.stage-brand #inbox > h2 {font-size:13px;margin:12px 0 6px}
+.stage-brand .inbox-entry {position:relative;min-height:63px}
+.stage-brand .inbox-entry .stage-task-meta {padding-right:16px}
+.stage-brand .inbox-entry-body p {word-break:break-word}
+.stage-brand .inbox-entry-body .inbox-read {position:absolute;top:8px;right:3px;display:grid;place-items:center;width:30px;height:30px;margin:0;padding:0;background:transparent}
+.inbox-read::after {content:'';width:7px;height:7px;border-radius:50%;background:#ff6258}
+.stage-brand .team-intro {color:var(--stage-muted);font-size:12px;margin:-3px 0 12px}
+.team-filters {margin-bottom:12px}
+.stage-brand #team-members .team-entry {padding:8px 9px;min-height:76px;align-items:center}
+.team-member-copy .task-avatar {width:48px;height:48px;font-size:15px;flex:none}
+.stage-brand #team-members .stage-pill {font-size:10px;margin-top:2px}
+.stage-brand #team-add {display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:57px;text-align:left;border-style:solid}
+#team-add svg {width:23px;height:23px}

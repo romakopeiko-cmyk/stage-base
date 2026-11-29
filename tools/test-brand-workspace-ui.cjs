@@ -57,6 +57,18 @@ function fixture() {
   window.supabase={createClient:()=>({
     auth:{getSession:async()=>({data:{session:{user:{id,email:'fixture@example.invalid'}}}})},
     rpc:async (name,options)=>{
+      if(name==='stage_save_show' || name==='stage_save_warehouse'){
+        const isShow=name==='stage_save_show';
+        const list=rows[isShow?'shows':'warehouses'];
+        const existing=list.find(row=>row.id===options.p_id);
+        const id=existing?.id||'00000000-0000-4000-8000-000000000066';
+        const patch={id,name:options.p_name,description:options.p_description,cover_url:options.p_cover_url,
+          revision:(existing?.revision??-1)+1};
+        if(isShow) Object.assign(patch,{status:options.p_status,venue:options.p_venue,starts_on:options.p_starts,ends_on:options.p_ends});
+        else Object.assign(patch,{kind:options.p_kind,address:options.p_address,is_active:true});
+        if(existing) Object.assign(existing,patch); else list.push(patch);
+        return {data:id};
+      }
       if(name==='stage_team_task_assign'){
         rows.stage_tasks.push({id:42,title:options.p_title,owner_id:worker,assigned_by:id,
           show_id:show,priority:'medium',status:'review'});
@@ -154,11 +166,37 @@ async function test() {
       await page.getByRole('heading',{name:'Тестова арка для завдання'}).waitFor();
 
       await page.getByRole('navigation').getByRole('button',{name:'Шоу'}).click();
-      await page.getByRole('button',{name:/Тестове шоу/}).click();
+      await page.getByRole('button',{name:'Додати шоу'}).click();
+      const locationForm=page.locator('dialog .location-editor');
+      await locationForm.locator('[name=name]').fill('Нова вистава');
+      await locationForm.locator('[name=venue]').fill('Тестова локація');
+      await locationForm.locator('[name=starts]').fill('2027-01-18');
+      await locationForm.getByRole('button',{name:'Зберегти'}).click();
+      await page.getByRole('heading',{name:'Нова вистава',exact:true}).waitFor();
+      await page.locator('#location-edit').click();
+      await locationForm.locator('[name=name]').fill('Вистава після редагування');
+      await locationForm.getByRole('button',{name:'Зберегти'}).click();
+      await page.getByRole('heading',{name:'Вистава після редагування',exact:true}).waitFor();
+      await page.getByRole('button',{name:'← Шоу'}).click();
+      await page.locator('.catalog-location-card').filter({hasText:'Тестове шоу'}).click();
       await page.getByText('Опис шоу',{exact:true}).waitFor();
       await page.getByRole('button',{name:'← Шоу'}).click();
       await page.getByRole('button',{name:'Склади',exact:true}).click();
-      await page.getByRole('button',{name:/Тестовий склад/}).click();
+      await page.getByRole('button',{name:'Додати склад'}).click();
+      await locationForm.locator('[name=name]').fill('Новий склад');
+      await locationForm.locator('[name=kind]').selectOption('mobile');
+      await locationForm.locator('[name=address]').fill('Вулиця тестова 1');
+      await locationForm.getByRole('button',{name:'Зберегти'}).click();
+      await page.getByRole('heading',{name:'Новий склад',exact:true}).waitFor();
+      await page.locator('#location-edit').click();
+      await locationForm.locator('[name=address]').fill('Вулиця тестова 2');
+      await locationForm.getByRole('button',{name:'Зберегти'}).click();
+      await page.getByText('Вулиця тестова 2',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'← Склади'}).click();
+      await page.getByRole('button',{name:'Виїзні (1)',exact:true}).click();
+      await page.locator('.catalog-location-card').filter({hasText:'Новий склад'}).waitFor();
+      await page.getByRole('button',{name:'Усі склади (2)',exact:true}).click();
+      await page.locator('.catalog-location-card').filter({hasText:'Тестовий склад'}).click();
       await page.getByText('Сценічна 1',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Переглянути майно'}).click();
       await page.getByRole('button',{name:'Склад: Тестовий склад'}).waitFor();

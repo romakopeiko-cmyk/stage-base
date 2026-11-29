@@ -3,6 +3,7 @@
 function renderAssetDetail(a) {
   const imported=Boolean(a.import_id);
   const kit=a.tracking_type==='set';
+  const printQR=Boolean(a.qr_code&&me.catalogPermissions['assets.qr_print']);
   const dimensions=[a.width_cm,a.height_cm,a.depth_cm].map(v=>v??'—').join(' × ');
   const summary=kit?[
     ['lookup','Інв. номер',a.inventory_number],['layers','Розміри Ш×В×Г',dimensions==='— × — × —'?null:dimensions+' см'],
@@ -34,8 +35,8 @@ function renderAssetDetail(a) {
       <dl class="asset-specs">${specs.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl></details>`:''}
     ${imported?'<div class="notice">Дані джерела потребують фізичної перевірки.</div>':''}
     <div id="livefiles"></div>
-    ${a.qr_code?`<button type="button" class="stage-section asset-qr-row" id="asset-qr">${ico('lookup')}
-      <span><strong>QR-код</strong><small>${esc(a.qr_code)}</small></span><span aria-hidden="true">›</span></button>`:''}
+    ${a.qr_code?`<${printQR?'button type="button" id="asset-qr" aria-label="Друк QR-етикетки"':'div'} class="stage-section asset-qr-row">${ico('lookup')}
+      <span><strong>QR-код</strong><small>${esc(a.qr_code)}</small></span>${printQR?'<span aria-hidden="true">›</span>':''}</${printQR?'button':'div'}>`:''}
     <div id="liveextra"></div><div id="asset-detail-toolbar" class="asset-detail-toolbar"></div>`;
   const qr=app.querySelector('#asset-qr');
   if(qr) qr.onclick=()=>printAssetLabel(a).catch(fail);

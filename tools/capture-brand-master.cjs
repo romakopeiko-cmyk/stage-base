@@ -28,13 +28,13 @@ function fixture(signedIn) {
     {id:430,title:'Підготувати майданчик',priority:'low',status:'planned',due_at:date(2)},
     {id:431,title:'Звірити список комплектів',priority:'medium',status:'done',due_at:date(-2)}
   ].map(task=>({...task,owner_id:userId,updated_at:date(-1)}));
-  const shows=[{id:showId,name:'Вартові мрій',status:'active',description:'Вистава для всієї родини.',cover_url:'https://fixture.invalid/show-1.webp'},
-    {id:ids[9],name:'Тіні міста',status:'planned',cover_url:'https://fixture.invalid/show-2.webp'},
-    {id:ids[10],name:'Час навпаки',status:'active',cover_url:'https://fixture.invalid/show-3.webp'},
-    {id:ids[11],name:'Ніч у палаці',status:'archived',cover_url:'https://fixture.invalid/show-4.webp'}];
-  const warehouses=[{id:warehouseId,name:'Основний склад',address:'Київ, вул. Магнітогорська, 1',is_active:true},
-    {id:ids[12],name:'Виїзний склад',address:'Мобільний / на локації шоу',is_active:true},
-    {id:ids[13],name:'Архівний склад',address:'Київ, вул. Промислова, 9',is_active:false}];
+  const shows=[{id:showId,name:'Вартові мрій',status:'active',description:'Велике сценічне шоу про силу уяви, дружбу та віру в мрію. Поєднання театру, музики та мультимедійних проєкцій.',venue:'Київ, Палац культури',starts_on:'2026-01-10',ends_on:'2026-02-28',cover_url:'https://fixture.invalid/show-1.webp'},
+    {id:ids[9],name:'Тіні міста',status:'planned',venue:'Львів, Lviv Expo',starts_on:'2026-03-01',ends_on:'2026-04-20',cover_url:'https://fixture.invalid/show-2.webp'},
+    {id:ids[10],name:'Час навпаки',status:'active',venue:'Одеса, Театр музкомедії',starts_on:'2026-01-05',ends_on:'2026-02-15',cover_url:'https://fixture.invalid/show-3.webp'},
+    {id:ids[11],name:'Ніч у палаці',status:'archived',venue:'Харків, Оперний театр',starts_on:'2025-09-10',ends_on:'2025-11-30',cover_url:'https://fixture.invalid/show-4.webp'}];
+  const warehouses=[{id:warehouseId,name:'Основний склад',address:'Київ, вул. Магнітогорська, 1',kind:'main',cover_url:'https://fixture.invalid/warehouse-1.webp',is_active:true},
+    {id:ids[12],name:'Виїзний склад',address:'Мобільний / на локації шоу',kind:'mobile',cover_url:'https://fixture.invalid/warehouse-2.webp',is_active:true},
+    {id:ids[13],name:'Архівний склад',address:'Київ, вул. Промислова, 9',kind:'archive',cover_url:'https://fixture.invalid/warehouse-3.webp',is_active:false}];
   const rows={
     profiles:[{id:userId,full_name:'Марія Дорошенко',job_title:'Продюсер',contact_phone:'+380 00 000 00 00',role_id:1,is_admin:true}],
     roles:[{id:1,code:'creative_producer',name:'Креативний продюсер'}],shows,warehouses,
@@ -47,8 +47,8 @@ function fixture(signedIn) {
       'Підготувати до транспортування','Підтвердити готовність'].map((title,i)=>({id:i+1,task_id:427,title,is_done:i<2})),
     stage_task_comments:[{task_id:427,author_id:userId,body:'Декорації зібрані. Залишилось перевірити комплектність.',created_at:date(0)}],
     stage_task_history:[{task_id:427,changes:{before:null},created_at:date(-1)}],
-    notifications:[{id:1,title:'Завдання потребує перевірки',message:'Перевірити реквізит до 15:00.',is_read:false,created_at:date(0)},
-      {id:2,title:'Погоджене бронювання',message:'Вартові мрій',is_read:true,created_at:date(-1)}]
+    notifications:[{id:1,title:'Завдання потребує перевірки',entity_type:'task',message:'Перевірити реквізит до 15:00.',is_read:false,created_at:date(0)},
+      {id:2,title:'Погоджене бронювання',entity_type:'reservation',message:'Вартові мрій',is_read:true,created_at:date(-1)}]
   };
   function from(table) {
     let list=rows[table]||[], one=false;
@@ -73,8 +73,12 @@ function fixture(signedIn) {
       ]
     })[name]??false}),
     storage:{from:()=>({
-      createSignedUrl:async file=>({data:{signedUrl:'https://fixture.invalid/'+file}}),
-      list:async()=>({data:[{name:'00000000-0000-4000-8000-000000000001-U2NoZW1hLnBkZg'}]})
+      createSignedUrl:async file=>({data:{signedUrl:'https://fixture.invalid/'+(file.includes('/')?file.split('/').at(-1).slice(37)==='YXNzZXQtNC53ZWJw'?'asset-4.webp':'asset-5.webp':file)}}),
+      list:async()=>({data:[
+        {name:'00000000-0000-4000-8000-000000000001-YXNzZXQtNC53ZWJw',metadata:{mimetype:'image/webp'}},
+        {name:'00000000-0000-4000-8000-000000000002-YXNzZXQtNS53ZWJw',metadata:{mimetype:'image/webp'}},
+        {name:'00000000-0000-4000-8000-000000000003-U2NoZW1hLnBkZg'}
+      ]})
     })}
   })};
 }
@@ -87,7 +91,7 @@ async function capture() {
   await mkdir(out,{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
   const errors=[];
-  const context=await browser.newContext({viewport:{width:390,height:845},isMobile:true,hasTouch:true,deviceScaleFactor:1,
+  const context=await browser.newContext({viewport:{width:390,height:845},isMobile:true,hasTouch:true,deviceScaleFactor:3,
     locale:'uk-UA',timezoneId:'Europe/Kyiv',serviceWorkers:'block'});
   await context.route('**/*',async route=>{
     const url=new URL(route.request().url());
