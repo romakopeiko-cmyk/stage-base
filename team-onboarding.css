@@ -25,3 +25,14 @@
 @media (min-width: 560px) {
   .team-fields { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
 }
+
+.stage-brand .team-form .team-access-mode {border:0;margin:0;padding:6px 0;min-width:0}
+.team-access-mode legend {font-weight:700}
+.stage-brand .team-summary {background:var(--stage-surface);color:var(--stage-muted);border:1px solid var(--stage-line);padding:6px 9px;margin:8px 0}
+.team-form :is([data-individual][hidden],button[hidden]) {display:none}
+#team-invite-archive {width:auto;margin-right:8px;accent-color:#ffd600}
+.stage-brand #team-add {display:flex;align-items:center;justify-content:center;gap:6px}
+@media(max-width:600px){
+ .stage-brand dialog.stage-form-page:has(.team-form) .stage-inner-header {position:static}
+ .stage-brand dialog:has(.team-form) input:not([type=checkbox]):not([type=radio]) {font-size:16px}
+}
