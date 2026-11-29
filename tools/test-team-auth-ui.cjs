@@ -41,21 +41,22 @@ function fixture(signedIn) {
     rpc:async(name,args)=>{
       window.teamCalls.push([name,args]);
       if (name==='stage_v1_invitation_options') return {data:{
-        permissions:[{code:'assets.view',name:'Перегляд'},{code:'assets.edit',name:'Редагування'},{code:'reservations.view',name:'Бронювання'}],
+        can_delegate_admin:true, permissions:[{code:'assets.view',name:'Перегляд'},{code:'assets.edit',name:'Редагування'},{code:'reservations.view',name:'Бронювання'}],
         shows:[{id:show,name:'Мавка'}],warehouses:[{id:warehouse,name:'ВДНГ'}],invitations
       }};
       if (name==='stage_v1_catalog_members') return {data:[{
-        id:'member',name:'Синтетичний працівник',email:'employee@example.invalid',job:'Реквізитор',active:true,admin:false,
+        id:'member',name:'Синтетичний працівник',email:'employee@example.invalid',job:'Реквізитор',active:true,admin:false,editable:true,
         actions:['assets.view'],shows:[show],warehouses:[warehouse]
       }]};
-      if (name==='stage_v1_cancel_invitation') invitations=invitations.map(item=>({...item,status:'cancelled'}));
+      if (name==='stage_v2_password_setup_allowed'||name==='stage_v2_claim_invitation') return {data:true};
+      if (name==='stage_v2_archive_invitation') invitations=invitations.map(item=>({...item,status:'cancelled'}));
       return {data:false};
     },
     functions:{invoke:async(name,{body})=>{
       window.teamCalls.push(['send',body]);
       if (body.email === 'delivery-error@example.invalid') {
         invitations = [...invitations,{id:'failed',email:body.email,status:'pending',expires_at:'2099-01-01'}];
-        return {error:{context:{json:async()=>({code:'invitation_saved',message:'Запрошення збережено. Поштова служба не прийняла запит.'})}}};
+        return {error:{context:{json:async()=>({code:'invitation_saved',invitation_id:'failed',message:'Запрошення збережено. Поштова служба не прийняла запит.'})}}};
       }
       return {data:{message:'Запрошення новому працівнику надіслано.'}};
     }}
@@ -85,26 +86,28 @@ async function test() {
       await dialog.getByLabel('Мавка').check();
       await dialog.getByText('Доступ до складів').click();
       await dialog.getByLabel('Усі доступні',{exact:true}).last().check();
-      assert.match(await dialog.locator('.team-summary').textContent(),/Дозволи: 2 · Шоу: 1 · Склади: усі доступні/);
+      assert.match(await dialog.locator('.team-summary').textContent(),/Дозволи 2 · Шоу 1 · Склади усі доступні/);
+      assert.equal(await dialog.getByLabel('ВДНГ').isChecked(),true);
+      assert.equal(await dialog.getByLabel('Адміністратор',{exact:true}).isChecked(),false);
+      await dialog.getByLabel('Повний доступ',{exact:true}).check();
+      assert.equal(await dialog.locator('[data-individual]').isVisible(),false);
+      await dialog.getByLabel('Індивідуальні права',{exact:true}).check();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       const bounds = await dialog.boundingBox();
       assert(bounds.x>=0 && bounds.x+bounds.width<=width+1);
       await dialog.getByRole('button',{name:'Надіслати запрошення'}).click();
       await dialog.getByRole('alert').getByText(/Поштова служба/).waitFor();
       assert.equal(await dialog.locator('[name=job]').inputValue(),'Сценограф');
-      await dialog.getByRole('button',{name:'Перейти до запрошень'}).click();
       const sent = await page.evaluate(()=>teamCalls.find(call=>call[0]==='send')[1]);
       assert.deepEqual(sent.actions,['assets.view','assets.edit']);
       assert.equal(sent.warehouses,null);
       assert.equal(sent.shows.length,1);
-      const entry = page.locator('#invitation-list article').filter({hasText:'delivery-error@example.invalid'});
-      await entry.getByRole('button',{name:'Надіслати повторно'}).click();
       await dialog.getByRole('button',{name:'Надіслати повторно'}).click();
       await dialog.waitFor({state:'hidden'});
       assert.deepEqual(await page.evaluate(()=>teamCalls.filter(call=>call[0]==='send').at(-1)[1]),{invitation_id:'failed'});
       await page.getByLabel('Дії працівника').first().click();
       await page.getByRole('button',{name:'Права доступу'}).click();
-      assert.match(await dialog.locator('.team-summary').textContent(),/Дозволи: 1 · Шоу: 1 · Склади: 1/);
+      assert.match(await dialog.locator('.team-summary').textContent(),/Дозволи 1 · Шоу усі доступні · Склади усі доступні/);
       await dialog.getByRole('button',{name:'Скасувати'}).click();
       assert.deepEqual(errors,[]);
       await page.close();
@@ -120,9 +123,10 @@ async function test() {
     await page.getByRole('button',{name:'Надіслати посилання'}).click();
     await page.getByRole('status').getByText(/надіслано посилання/).waitFor();
     assert.deepEqual(await page.evaluate(()=>teamCalls.at(-1)),['recover','fixture@example.invalid',base]);
-    await page.goto(base+'?test=invite#access_token=fixture&refresh_token=fixture&type=invite');
+    await page.goto(base+'?stage_invite=00000000-0000-4000-8000-000000009988#access_token=fixture&refresh_token=fixture&type=recovery');
     await page.getByRole('heading',{name:'Створіть пароль'}).waitFor();
     assert.equal(new URL(page.url()).hash,'');
+    assert.equal(new URL(page.url()).searchParams.has('stage_invite'),false);
     await page.getByLabel('Новий пароль',{exact:true}).fill('Fixture-password-9001');
     await page.getByLabel('Повторіть пароль').fill('Fixture-password-9001');
     await page.getByRole('button',{name:'Зберегти пароль'}).click();

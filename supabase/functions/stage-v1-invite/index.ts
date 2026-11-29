@@ -14,8 +14,8 @@ Deno.serve(async request => {
     'Content-Type': 'application/json',
     'Vary': 'Origin'
   };
-  const respond = (status: number, message: string, code?: string) =>
-    new Response(JSON.stringify({message,code}),{status,headers});
+  const respond = (status: number, message: string, code?: string, invitationId?: string) =>
+    new Response(JSON.stringify({message,code,invitation_id:invitationId}),{status,headers});
   if (!local && !pages) return respond(403,'Адреса застосунку недоступна.');
   if (request.method === 'OPTIONS') return new Response(null,{status:204,headers});
   if (request.method !== 'POST') return respond(405,'Метод недоступний.');
@@ -34,36 +34,64 @@ Deno.serve(async request => {
   if (!redirect) return respond(403,'Адреса сервера не відповідає цьому застосунку.');
 
   try {
-    const {invitation_id,email,name,phone,job,actions,shows,warehouses} = await request.json();
-    const retry = invitation_id != null;
+    const input = await request.json();
+    const {email,name,phone,job,actions,shows,warehouses} = input;
+    let invitationId: string | undefined = input.invitation_id;
+    const retry = invitationId != null;
     const userHeaders = {Authorization:authorization,apikey:anon,'Content-Type':'application/json'};
-    const auth = await fetch(base+'/auth/v1/user',{headers:userHeaders});
+    const systemHeaders = {Authorization:'Bearer '+privileged,apikey:privileged,'Content-Type':'application/json'};
+    const rpc = (name:string,body:unknown,headers:Record<string,string>) =>
+      fetch(base+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(9000)});
+    const auth = await fetch(base+'/auth/v1/user',{headers:userHeaders,signal:AbortSignal.timeout(9000)});
     if (!auth.ok) return respond(401,'Сесія недійсна.');
-    const rpc = retry ? 'stage_v1_retry_invitation' : 'stage_v1_prepare_invitation';
-    const prepared = await fetch(base+'/rest/v1/rpc/'+rpc,{
-      method:'POST',headers:userHeaders,body:JSON.stringify(retry ? {p_id:invitation_id} : {
-        p_email:email,p_name:name,p_phone:phone ?? null,p_job:job ?? null,
-        p_actions:actions,p_shows:shows ?? null,p_warehouses:warehouses ?? null
-      })
-    });
-    if (!prepared.ok) {
-      const error = await prepared.json().catch(() => ({}));
-      return error.code === '23505' ? respond(409,'Для цієї адреси вже є профіль або інше активне запрошення.')
-        : respond(prepared.status === 403 ? 403 : 400,'Не вдалося підготувати запрошення. Перевірте права, дані та статус запрошення.');
+    const user = await auth.json();
+    if (!user.id) return respond(401,'Сесія недійсна.');
+
+    if (!retry) {
+      const create = await rpc('stage_v2_prepare_invitation',{
+        p_email:email,p_name:name,p_phone:phone??null,p_job:job??null,p_actions:actions??[],
+        p_shows:shows??null,p_warehouses:warehouses??null,p_full:input.full_access??false,p_admin:input.admin??false
+      },userHeaders);
+      if (!create.ok) {
+        const error=await create.json().catch(()=>({}));
+        return error.code==='23505' ? respond(409,'Для цієї адреси вже є профіль або активне запрошення.')
+          : respond(create.status===403?403:400,'Не вдалося підготувати запрошення. Перевірте права й дані.');
+      }
+      invitationId = await create.json();
     }
-    const pending = retry ? await prepared.json() : {email:email.trim().toLowerCase(),name:name.trim(),confirmed:false};
-    // GoTrue accepts a new invite for an unconfirmed user. A confirmed recipient without
-    // a Stage Base profile can finish onboarding using a password recovery email.
-    const recovery = retry && pending.confirmed === true;
-    const sent = await fetch(base+'/auth/v1/'+(recovery?'recover':'invite')+'?redirect_to='+encodeURIComponent(redirect),{
-      method:'POST',headers:{Authorization:'Bearer '+privileged,apikey:privileged,'Content-Type':'application/json'},
+    const prepared = await rpc('stage_v2_start_invite_delivery',{p_id:invitationId,p_actor:user.id},systemHeaders);
+    if (!prepared.ok) {
+      return respond(prepared.status===409?409:403,
+        'Запрошення недоступне або запит на надсилання вже виконується.', 'invitation_saved',invitationId);
+    }
+    const pending = await prepared.json();
+    const target = new URL(redirect);
+    target.searchParams.set('stage_invite',pending.attempt);
+    const recovery = pending.confirmed===true;
+    const sent = await fetch(base+'/auth/v1/'+(recovery?'recover':'invite')+'?redirect_to='+encodeURIComponent(target.href),{
+      method:'POST',headers:systemHeaders,signal:AbortSignal.timeout(15000),
       body:JSON.stringify(recovery ? {email:pending.email} : {email:pending.email,data:{full_name:pending.name}})
     }).catch(() => null);
+    const diagnosis = await sent?.json().catch(() => ({}));
+    const code = diagnosis?.error_code ?? diagnosis?.code;
+    let type: string|null = null;
     if (!sent?.ok) {
-      if (sent?.status === 429) return respond(429,'Запрошення збережено. Зачекайте перед повторним надсиланням.','invitation_saved');
-      return respond(502,'Запрошення збережено. Поштова служба не прийняла запит.','invitation_saved');
+      type = sent?.status===429 || code==='over_email_send_rate_limit' ? 'rate_limit'
+        : code==='email_exists' || code==='user_already_exists' ? 'already_registered'
+        : code==='email_address_not_authorized' ? 'address_restricted' : 'mail_unavailable';
     }
+    const final = await rpc('stage_v2_finish_invite_delivery',{p_id:invitationId,p_attempt:pending.attempt,p_error:type},systemHeaders);
+    if (!final.ok || await final.json()!==true)
+      return respond(409,'Не вдалося підтвердити стан надсилання. Оновіть список запрошень.','invitation_saved',invitationId);
+    if (type==='rate_limit')
+      return respond(429,'Досягнуто ліміту пошти Supabase. Повторіть спробу після відновлення ліміту.','invitation_saved',invitationId);
+    if (type==='already_registered')
+      return respond(409,'Auth уже має акаунт для цієї адреси. Перевірте, чи працівник уже зареєстрований.','invitation_saved',invitationId);
+    if (type==='address_restricted')
+      return respond(403,'Поштові налаштування Supabase не дозволяють надіслати лист на цю адресу.','invitation_saved',invitationId);
+    if (type==='mail_unavailable')
+      return respond(502,'Пошта Supabase не прийняла запит. Перевірте налаштування SMTP й повторіть спробу.','invitation_saved',invitationId);
     return respond(200,recovery?'Надіслано посилання для встановлення пароля.'
-      : retry?'Запрошення надіслано повторно.':'Запрошення новому працівнику надіслано.');
+      : retry?'Запрошення надіслано повторно.':'Запрошення новому працівнику надіслано.',undefined,invitationId);
   } catch { return respond(500,'Не вдалося обробити запрошення.'); }
 });

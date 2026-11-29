@@ -55,7 +55,25 @@ async function submitAuthScreen(event) {
       feedback.textContent = 'Паролі не збігаються.';
       return;
     }
-    await take(db.auth.updateUser({password:values.get('password')}));
+    const setup=passwordSetupState();
+    if (mode==='invite' && (setup?.attempt || setup?.checkLegacy)) {
+      if (!await take(db.rpc('stage_v2_password_setup_allowed',{p_attempt:setup.attempt||null}))) {
+        await db.auth.signOut({scope:'local'});
+        passwordSetupState(null);
+        showAuthScreen('invalid');
+        return;
+      }
+    }
+    if (!setup?.passwordSet) {
+      await take(db.auth.updateUser({password:values.get('password')}));
+      if (setup) passwordSetupState({...setup,passwordSet:true});
+    }
+    if (setup?.attempt && !await take(db.rpc('stage_v2_claim_invitation',{p_attempt:setup.attempt}))) {
+      await db.auth.signOut({scope:'local'});
+      passwordSetupState(null);
+      showAuthScreen('invalid');
+      return;
+    }
     passwordSetupState(null);
     authScreen = '';
     try {
@@ -71,6 +89,7 @@ async function submitAuthScreen(event) {
   } catch (error) {
     feedback.textContent = error.code === 'weak_password' ? 'Виберіть надійніший пароль.'
       : error.code === 'same_password' ? 'Новий пароль має відрізнятися від поточного.'
+      : error.code === 'over_email_send_rate_limit' ? 'Досягнуто ліміту пошти Supabase. Спробуйте пізніше.'
       : mode === 'request' ? 'Не вдалося надіслати посилання. Спробуйте пізніше.'
       : 'Не вдалося зберегти пароль. Перевірте підключення або запросіть нове посилання.';
   } finally { button.disabled = false; }
@@ -88,13 +107,15 @@ async function openStageSession() {
   const hash = new URLSearchParams(location.hash.slice(1));
   const query = new URLSearchParams(location.search);
   const mode = hash.get('type');
-  const setup = mode === 'invite' || mode === 'recovery';
-  if (setup || hash.has('error_code') || hash.has('error') || query.has('error_code')) {
+  const callback = mode === 'invite' || mode === 'recovery';
+  const attempt = query.get('stage_invite');
+  const setup = attempt ? 'invite' : mode;
+  if (callback || attempt || hash.has('error_code') || hash.has('error') || query.has('error_code') || query.has('error')) {
     const url = new URL(location.href);
     url.hash = '';
-    for (const key of ['error','error_code','error_description']) url.searchParams.delete(key);
+    for (const key of ['stage_invite','error','error_code','error_description']) url.searchParams.delete(key);
     history.replaceState(history.state,'',url);
-    if (!setup || !hash.get('access_token') || !hash.get('refresh_token')) {
+    if (!callback || (attempt && !/^[a-f0-9-]{36}$/i.test(attempt)) || !hash.get('access_token') || !hash.get('refresh_token')) {
       showAuthScreen('invalid');
       return;
     }
@@ -105,8 +126,13 @@ async function openStageSession() {
       showAuthScreen('invalid');
       return;
     }
-    passwordSetupState({mode,id:data.session.user.id});
-    showAuthScreen(mode);
+    if (setup==='invite' && !await take(db.rpc('stage_v2_password_setup_allowed',{p_attempt:attempt}))) {
+      await db.auth.signOut({scope:'local'});
+      showAuthScreen('invalid');
+      return;
+    }
+    passwordSetupState({mode:setup,id:data.session.user.id,attempt,checkLegacy:setup==='invite'&&!attempt});
+    showAuthScreen(setup);
     return;
   }
   const saved = passwordSetupState();
