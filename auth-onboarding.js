@@ -179,7 +179,13 @@ async function openStageSession() {
     passwordSetupState(null);
   }
   await loadLive();
-  if (me) go('tasks');
+  if (me) {
+    const last=history.state?.stageRoute;
+    const canRestore=last?.account===me.id &&
+      (['tasks','profile','catalog','shows','notifications'].includes(last.page) ||
+        (last.page==='team-onboarding' && me.is_admin));
+    go(canRestore?last.page:'tasks');
+  }
 }
 
 function changeOwnEmail() {

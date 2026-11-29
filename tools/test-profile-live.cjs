@@ -177,8 +177,12 @@ async function run(){
     await ownForm.locator('[name=name]').fill('Незбережене ім’я');
     member.once('dialog',native=>native.accept());
     await ownForm.getByRole('button',{name:'Скасувати'}).click();
+    await ownForm.waitFor({state:'hidden'});
     assert.notEqual(psql(`select full_name from public.profiles where id='${worker}'`),'Незбережене ім’я');
-    await member.getByRole('button',{name:'Редагувати профіль'}).click();
+    await member.getByRole('button',{name:'Редагувати профіль'}).click({timeout:6000}).catch(async error=>{
+      console.error(await member.evaluate(()=>({stage:page,visibleDialog:modal.open,headings:[...document.querySelectorAll('h1,h2')].map(item=>item.textContent)})));
+      throw error;
+    });
     await ownForm.locator('[name=name]').fill('Синтетичний працівник · зміна власного імені');
     await ownForm.getByRole('button',{name:'Зберегти',exact:true}).click();
     await ownForm.waitFor({state:'hidden'});
