@@ -2,30 +2,48 @@
 
 function renderAssetDetail(a) {
   const imported=Boolean(a.import_id);
-  const heading=[
-    ['Категорія',a.category_id?nameOf('categories',a.category_id):a.category_hint],
-    ['Шоу',imported && (a.show_id||a.show_hint)?(a.show_id?nameOf('shows',a.show_id):a.show_hint)+' · потребує підтвердження':a.show_id?nameOf('shows',a.show_id):null],
-    ['Фізичне місце',confirmedLocation(a)],
-    ...(imported&&a.warehouse_hint?[['Склад за джерелом',a.warehouse_hint]]:[]),
-    ['Кількість',a.quantity],['Одиниця виміру',a.unit],['Тип обліку',importTypeLabels[a.tracking_type]],
-    ['Комплектність',a.completeness],['Колір',a.color],['Матеріал',a.material],
-    ['Габарити, см',[a.width_cm,a.depth_cm,a.height_cm].map(v=>v??'—').join(' × ').replace(/^— × — × —$/,'')],
-    ['Габарити в розібраному вигляді',a.disassembled_dimensions],['Вага, кг',a.weight_kg],['Опис',a.description],['Теги',a.tags?.join(', ')],['Коментар',a.notes],
-    ['QR-код',a.qr_code],['Строк перевірки',a.inspection_due_at?new Date(a.inspection_due_at).toLocaleDateString('uk-UA'):'']
+  const kit=a.tracking_type==='set';
+  const printQR=Boolean(a.qr_code&&me.catalogPermissions['assets.qr_print']);
+  const dimensions=[a.width_cm,a.height_cm,a.depth_cm].map(v=>v??'—').join(' × ');
+  const summary=kit?[
+    ['lookup','Інв. номер',a.inventory_number],['layers','Розміри Ш×В×Г',dimensions==='— × — × —'?null:dimensions+' см'],
+    ['box','Комплектність',a.completeness]
+  ]:[
+    ['layers','Категорія',a.category_id?nameOf('categories',a.category_id):a.category_hint],
+    ['shows','Шоу',imported && (a.show_id||a.show_hint)?(a.show_id?nameOf('shows',a.show_id):a.show_hint)+' · потребує підтвердження':a.show_id?nameOf('shows',a.show_id):null],
+    ['pin','Фізичне місце',confirmedLocation(a)],
+    ['box','Кількість',quantityLabel(a)]
   ];
-  app.innerHTML=`<button class="back" type="button" id="asset-back">← Каталог</button>
-    <h1 class="asset-detail-title">${esc(displayAssetName(a))}</h1>
-    <p>${esc(a.inventory_number)} · ${catalogConditionBadge(a.condition)}</p>
-    <div id="asset-detail-toolbar" class="asset-detail-toolbar"></div>
+  const specs=[
+    ...(imported&&a.warehouse_hint?[['Склад за джерелом',a.warehouse_hint]]:[]),
+    ['Тип обліку',importTypeLabels[a.tracking_type]],...(!kit?[['Комплектність',a.completeness]]:[]),
+    ...(kit?[['Категорія',nameOf('categories',a.category_id)],['Шоу',nameOf('shows',a.show_id)],
+      ['Фізичне місце',confirmedLocation(a)],['Кількість',quantityLabel(a)]]:[]),
+    ['Колір',a.color],['Матеріал',a.material],
+    ['Габарити, см',[a.width_cm,a.depth_cm,a.height_cm].map(v=>v??'—').join(' × ').replace(/^— × — × —$/,'')],
+    ['Габарити в розібраному вигляді',a.disassembled_dimensions],['Вага, кг',a.weight_kg],
+    ['Теги',a.tags?.join(', ')],['Коментар',a.notes],
+    ['Строк перевірки',a.inspection_due_at?new Date(a.inspection_due_at).toLocaleDateString('uk-UA'):'']
+  ].filter(([,value])=>value!=null&&value!=='');
+  app.innerHTML=`<div class="asset-gallery${kit?' asset-kit-gallery':''}" id="livephotos">${catalogThumbnail({...a,import_id:true})}</div>
+    <div class="asset-title-row${kit?' asset-kit-title':''}"><h1 class="asset-detail-title">${esc(displayAssetName(a))}</h1>${catalogConditionBadge(a.condition)}</div>
+    ${a.inventory_number&&!kit?`<p class="asset-inventory">${esc(a.inventory_number)}</p>`:''}
+    <div class="asset-summary${kit?' asset-kit-summary':''}">${summary.map(([icon,label,value])=>`<div class="stage-section">${ico(icon)}<div>
+      <small>${label}</small><strong>${esc(value??'—')}</strong></div></div>`).join('')}</div>
+    ${a.description?`<section class="stage-section asset-description"><h2>Опис</h2><p>${esc(a.description)}</p></section>`:''}
+    ${specs.length?`<details class="stage-section" ${kit?'open':''}><summary>Характеристики</summary>
+      <dl class="asset-specs">${specs.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl></details>`:''}
     ${imported?'<div class="notice">Дані джерела потребують фізичної перевірки.</div>':''}
     <div id="livefiles"></div>
-    <div class="card asset-detail-data">${heading.map(([label,value])=>`<div class="line"><small>${label}</small><br><b>${esc(value==null||value===''?'—':value)}</b></div>`).join('')}</div>
-    <div id="liveextra"></div>`;
-  app.querySelector('#asset-back').onclick=()=>go('catalog');
+    ${a.qr_code?`<${printQR?'button type="button" id="asset-qr" aria-label="Друк QR-етикетки"':'div'} class="stage-section asset-qr-row">${ico('lookup')}
+      <span><strong>QR-код</strong><small>${esc(a.qr_code)}</small></span>${printQR?'<span aria-hidden="true">›</span>':''}</${printQR?'button':'div'}>`:''}
+    <div id="asset-detail-toolbar" class="asset-detail-toolbar"></div><div id="liveextra"></div>`;
+  const qr=app.querySelector('#asset-qr');
+  if(qr) qr.onclick=()=>printAssetLabel(a).catch(fail);
   const toolbar=app.querySelector('#asset-detail-toolbar');
   const action=(label,fn)=>{
     const button=document.createElement('button');
-    button.className='full';
+    button.className=label===(kit?'Додати в завдання':'Редагувати')?'full primary':'full';
     button.textContent=label;
     button.onclick=fn;
     toolbar.append(button);
@@ -38,7 +56,7 @@ function renderAssetDetail(a) {
     return;
   }
   if(editOK()) action('Редагувати',()=>liveForm(a));
-  if(a.qr_code) action('Друк QR-етикетки',()=>printAssetLabel(a).catch(fail));
+  if(!a.is_archived) action('Додати в завдання',()=>showTaskAssetPicker(a));
   liveFiles(a.id);
   liveExtra(a.id);
 }
@@ -75,7 +93,7 @@ function editImportDraft(a){
         toast('Уточнення збережено');
         return true;
       }catch(error){fail(error);return false;}
-    });
+    },true);
   baseline=new FormData(modal.querySelector('form'));
 }
 async function renderImportHistory(a, target) {

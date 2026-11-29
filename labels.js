@@ -28,14 +28,21 @@ function stopCamera() {
   cameraSession.stream?.getTracks().forEach(track => track.stop());
   cameraSession.video.srcObject = null;
   cameraSession.video.hidden = true;
-  if (cameraSession.frameBox) cameraSession.frameBox.hidden = true;
+  if (cameraSession.frameBox) {
+    cameraSession.frameBox.dataset.camera = 'off';
+    cameraSession.frameBox.hidden = !document.documentElement.classList.contains('stage-brand');
+  }
+  if(cameraSession.torchButton){
+    cameraSession.torchButton.hidden=true;
+    cameraSession.torchButton.setAttribute('aria-pressed','false');
+  }
   cameraSession.toggle.textContent = 'Увімкнути камеру';
   cameraSession = null;
 }
 
-async function scanCamera(video, toggle, status, onCode) {
+async function scanCamera(video, toggle, status, onCode, torchButton) {
   const frameBox=video.closest('.stage-scan-frame');
-  const session = { video, toggle, frameBox };
+  const session = { video, toggle, frameBox, torchButton };
   cameraSession = session;
   toggle.textContent = 'Зупинити камеру';
   status.textContent = 'Підключення камери…';
@@ -55,6 +62,20 @@ async function scanCamera(video, toggle, status, onCode) {
     }
 
     session.stream = stream;
+    const track=stream.getVideoTracks()[0];
+    if(torchButton&&track?.getCapabilities?.().torch===true){
+      torchButton.hidden=false;
+      torchButton.onclick=async()=>{
+        if(cameraSession!==session) return;
+        const enabled=torchButton.getAttribute('aria-pressed')!=='true';
+        torchButton.disabled=true;
+        try{
+          await track.applyConstraints({advanced:[{torch:enabled}]});
+          if(cameraSession===session) torchButton.setAttribute('aria-pressed',String(enabled));
+        }catch{if(cameraSession===session) status.textContent='Не вдалося перемкнути ліхтарик.';}
+        finally{torchButton.disabled=false;}
+      };
+    }
     const decode = await loadQrLibrary(
       'jsQR',
       'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
@@ -64,7 +85,7 @@ async function scanCamera(video, toggle, status, onCode) {
 
     video.srcObject = stream;
     video.hidden = false;
-    if (frameBox) frameBox.hidden = false;
+    if (frameBox) {frameBox.dataset.camera = 'on';frameBox.hidden = false;}
     await video.play();
     if (cameraSession !== session) return;
     status.textContent = 'Наведіть камеру на QR-код.';
@@ -105,12 +126,15 @@ function renderLookup(container, onCode) {
   stopCamera();
   const branded=document.documentElement.classList.contains('stage-brand');
   container.innerHTML = `
-    <h1>${branded?'Сканер QR-кодів':'Пошук за QR або номером'}</h1>
-    <button class="primary full" id="camera-toggle" type="button">Увімкнути камеру</button>
-    <div class="stage-scan-frame" hidden><video id="qr-camera" playsinline muted hidden style="width:100%;max-height:50vh"></video>
+    <div class="scan-heading"><h1>${branded?'Сканер QR-кодів':'Пошук за QR або номером'}</h1>
+      ${branded?`<button type="button" id="camera-torch" aria-label="Ліхтарик" aria-pressed="false" hidden>${ico('bolt')}</button>`:''}</div>
+    ${branded?'<p class="scan-intro">Наведіть камеру на QR-код або введіть інвентарний номер майна.</p>':''}
+    <div class="stage-scan-frame" data-camera="off" ${branded?'':'hidden'}><video id="qr-camera" playsinline muted hidden ${branded?'':'style="width:100%;max-height:50vh"'}></video>
       <span class="stage-scan-guide" aria-hidden="true"></span></div>
     <p id="camera-status" role="status"></p>
-    <form id="asset-lookup">
+    <div id="scan-result"></div>
+    <button class="primary full" id="camera-toggle" type="button">Увімкнути камеру</button>
+    <form id="asset-lookup" class="stage-section">
       <label>Інвентарний номер або QR<input name="code" required autocomplete="off"></label>
       <button class="full" type="submit">Знайти</button>
     </form>`;
@@ -125,7 +149,8 @@ function renderLookup(container, onCode) {
       status.textContent = '';
       return;
     }
-    scanCamera(video, toggle, status, onCode);
+    container.querySelector('#scan-result').replaceChildren();
+    scanCamera(video, toggle, status, onCode, container.querySelector('#camera-torch'));
   };
   form.onsubmit = event => {
     event.preventDefault();

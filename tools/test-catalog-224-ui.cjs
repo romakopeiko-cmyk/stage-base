@@ -5,12 +5,13 @@ const assert = require('node:assert/strict');
 
 function supabaseFixture(){
   const calls=[];
+  const favorites=new Set();
   const show='00000000-0000-4000-8000-000000000111';
   const warehouse='00000000-0000-4000-8000-000000000112';
   const asset='00000000-0000-4000-8000-000000000113';
   const category='00000000-0000-4000-8000-000000000114';
   const real=[{id:asset,name:'Акустична система',inventory_number:'REAL-1',warehouse_id:warehouse,category_id:category,
-    show_id:show,location_type:'warehouse',condition:'good',quantity:1,unit:'шт.',created_at:'2024-01-01',updated_at:'2025-01-01'}];
+    show_id:show,location_type:'warehouse',condition:'good',tracking_type:'set',quantity:1,unit:'шт.',created_at:'2024-01-01',updated_at:'2025-01-01'}];
   const imported=Array.from({length:1063},(_,i)=>({
     import_id:i+1,inventory_number:'IMP-'+(i+1),name:i===1062?'  -- “яскрава   фінальна декорація”  —  ':'Реквізит '+(i+1),
     show_id:i%2===0?show:null,warehouse_id:warehouse,show_hint:i%2===0?'Тестове шоу':null,
@@ -34,6 +35,12 @@ function supabaseFixture(){
       if(name==='stage_import_catalog_page') return {data:imported.slice(args.p_after,args.p_after+250)};
       if(name==='has_permission')return {data:true};
       if(name==='stage_import_catalog_history')return {data:[]};
+      if(name==='stage_catalog_favorites')return {data:[...favorites]};
+      if(name==='stage_catalog_stock_now')return {data:[{asset_id:asset,state:'available',free_quantity:1}]};
+      if(name==='stage_set_catalog_favorite'){
+        if(args.p_favorite)favorites.add(args.p_item);else favorites.delete(args.p_item);
+        return {data:null};
+      }
       return {data:false};
     }
   })};
@@ -51,7 +58,7 @@ async function test(){
       await page.goto(process.env.STAGE_CATALOG_TEST_URL||'http://127.0.0.1:18824/');
       await page.waitForFunction(()=>!!me?.catalogPermissions);
       await page.evaluate(()=>go('catalog'));
-      await page.getByText('1064 позицій',{exact:true}).waitFor();
+      await page.getByText('Усі 1064',{exact:true}).waitFor();
       const cards=page.locator('.catalog-item');
       assert.equal(await cards.count(),36);
       assert((await cards.first().boundingBox()).y<450,'First catalog card is below the fold');
@@ -59,6 +66,31 @@ async function test(){
 
       const cols=await page.locator('.asset-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
       assert.equal(cols,width<650?2:width<920?3:4);
+
+      const kinds=page.getByRole('group',{name:'Розділи каталогу'});
+      await kinds.getByRole('button',{name:'Комплекти'}).click();
+      await page.getByText('Усі 1',{exact:true}).waitFor();
+      assert.match(await cards.first().textContent(),/Акустична система/);
+      await kinds.getByRole('button',{name:'Всі позиції'}).click();
+      await page.getByText('Усі 1064',{exact:true}).waitFor();
+
+      await page.getByRole('button',{name:'Наявність зараз',exact:true}).click();
+      await page.getByRole('dialog').getByRole('button',{name:'В наявності',exact:true}).click();
+      await page.getByText('Усі 1',{exact:true}).waitFor();
+      await page.locator('.catalog-grid-card').getByRole('button',{name:'Додати в обране'}).click();
+      await page.getByRole('button',{name:'Прибрати з обраного'}).waitFor();
+      await page.getByRole('button',{name:'Прибрати фільтр В наявності'}).click();
+      await page.getByRole('button',{name:'Фільтри',exact:true}).click();
+      const favoriteSheet=page.getByRole('dialog');
+      await favoriteSheet.locator('summary').filter({hasText:'Обране'}).click();
+      await favoriteSheet.getByRole('button',{name:'В обраному',exact:true}).click();
+      await favoriteSheet.getByRole('button',{name:'Застосувати',exact:true}).click();
+      await page.getByText('Усі 1',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Прибрати з обраного'}).click();
+      await page.getByText('Усі 0',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Фільтри',exact:true}).click();
+      await favoriteSheet.getByRole('button',{name:'Скинути всі',exact:true}).click();
+      await page.getByText('Усі 1064',{exact:true}).waitFor();
 
       await page.getByText('Майно та склад',{exact:true}).click();
       assert.equal(await page.locator('#catalog-metrics div').filter({hasText:'Записів у каталозі'}).locator('strong').textContent(),'1064');
@@ -78,7 +110,7 @@ async function test(){
       assert(await dialog.isHidden());
       assert.equal(await counter.textContent(),'1');
       await page.getByRole('button',{name:'Шоу: Тестове шоу'}).waitFor();
-      await page.getByText('533 позицій',{exact:true}).waitFor();
+      await page.getByText('Усі 533',{exact:true}).waitFor();
 
       await filterButton.click();
       assert.equal(await dialog.locator('select').count(),0);
@@ -93,18 +125,20 @@ async function test(){
       await dialog.getByRole('button',{name:'Не перевірено',exact:true}).click();
       await dialog.getByRole('button',{name:'Застосувати'}).click();
       assert.equal(await counter.textContent(),'2');
-      await page.getByText('532 позицій',{exact:true}).waitFor();
+      await page.getByText('Усі 532',{exact:true}).waitFor();
 
+      await page.getByRole('button',{name:'Пошук',exact:true}).click();
       const search=page.getByRole('searchbox',{name:'Пошук майна'});
       await search.fill('Яскрава фінальна декорація');
       assert.equal(await cards.count(),1);
       await page.getByRole('button',{name:'Список',exact:true}).click();
       assert.equal(await page.locator('.asset-list').count(),1);
       const card=cards.first();
-      assert.match(await card.textContent(),/IMP-1063 · Кількість не уточнено/);
-      assert.match(await card.textContent(),/Тестове шоу \(за джерелом\) · Місце потребує уточнення/);
+      assert.match(await card.locator('.catalog-item-info').textContent(),/IMP-1063/);
+      assert.equal(await card.locator('.catalog-item-side strong').getAttribute('aria-label'),'Кількість не уточнено');
+      assert.match(await card.textContent(),/Тестове шоу \(за джерелом\)Місце потребує уточнення/);
       assert.equal(await card.locator('.catalog-condition').getAttribute('data-condition'),'unverified');
-      assert((await card.locator('.catalog-thumb').boundingBox()).width<=48,'Compact thumbnail');
+      assert((await card.locator('.catalog-thumb').boundingBox()).width<=66,'Compact thumbnail');
       const textFits=await card.locator('.catalog-item-info').evaluate(el=>
         [...el.querySelectorAll('strong,small')].every(text=>text.scrollWidth<=text.clientWidth+1));
       assert(textFits,'List content must wrap without truncation');
@@ -134,7 +168,7 @@ async function test(){
       await page.reload();
       await page.waitForFunction(()=>!!me?.catalogPermissions);
       await page.evaluate(()=>go('catalog'));
-      await page.getByText('1064 позицій',{exact:true}).waitFor();
+      await page.getByText('Усі 1064',{exact:true}).waitFor();
       assert.equal(await page.getByRole('button',{name:'Список',exact:true}).getAttribute('aria-pressed'),'true');
       await page.getByRole('button',{name:'Сортування'}).click();
       assert.equal(await dialog.locator('select').count(),0);

@@ -102,6 +102,7 @@ async function test() {
       await dialog.getByRole('button',{name:'Надіслати повторно'}).click();
       await dialog.waitFor({state:'hidden'});
       assert.deepEqual(await page.evaluate(()=>teamCalls.filter(call=>call[0]==='send').at(-1)[1]),{invitation_id:'failed'});
+      await page.getByLabel('Дії працівника').first().click();
       await page.getByRole('button',{name:'Права доступу'}).click();
       assert.match(await dialog.locator('.team-summary').textContent(),/Дозволи: 1 · Шоу: 1 · Склади: 1/);
       await dialog.getByRole('button',{name:'Скасувати'}).click();
@@ -134,10 +135,11 @@ async function test() {
     await page.getByRole('heading',{name:'Новий пароль'}).waitFor();
     await page.reload();
     // The mock has no persisted SDK session. The app must reject the orphaned setup marker.
-    await page.getByRole('heading',{name:'Вхід у систему'}).waitFor();
+    await page.getByRole('heading',{name:'Увійти в акаунт'}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('PASS Team form and invitation/password flows at 320, 390, 834 and 1440 px');
   } finally { await browser.close(); }
 }
 
-test().catch(error=>{console.error(error.message);process.exitCode=1;});
+if(require.main===module) test().catch(error=>{console.error(error.message);process.exitCode=1;});
+module.exports={fixture};
