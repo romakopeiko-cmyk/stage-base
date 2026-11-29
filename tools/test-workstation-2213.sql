@@ -28,7 +28,37 @@ values ('00000000-0000-4000-8100-000000000030','TEST-2213-1','Synthetic archive 
  '00000000-0000-4000-8100-000000000010','00000000-0000-4000-8100-000000000020','warehouse');
 
 set local role authenticated;
+set local request.jwt.claim.sub='00000000-0000-4000-8100-000000000003';
+insert into public.stage_tasks(title,priority) values ('Self-assigned fixture','medium') returning id as personal \gset
+select set_config('test.personal',:'personal',true);
+do $$ begin
+ if not exists(select 1 from public.stage_tasks t join public.stage_task_participants(array[current_setting('test.personal')::bigint]) p
+   on p.task_id=t.id where t.id=current_setting('test.personal')::bigint and t.owner_id=auth.uid()
+   and t.created_by=auth.uid() and p.issuer_name=p.assignee_name)
+ then raise exception 'Self-assigned task failed'; end if;
+ begin
+  perform public.stage_assign_task_with_issuer('00000000-0000-4000-8100-000000000010',
+   '00000000-0000-4000-8100-000000000002','00000000-0000-4000-8100-000000000004','Unauthorized assignment',null,'medium',null,null);
+  raise exception 'An employee without assignment permission assigned a task';
+ exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+insert into public.user_permissions(user_id,permission_id,is_allowed,granted_by)
+select '00000000-0000-4000-8100-000000000001',id,false,'00000000-0000-4000-8100-000000000002'
+from public.permissions where code='tasks.assign_on_behalf';
+set local role authenticated;
 set local request.jwt.claim.sub='00000000-0000-4000-8100-000000000001';
+do $$ begin
+ begin
+  perform public.stage_assign_task_with_issuer('00000000-0000-4000-8100-000000000010',
+   '00000000-0000-4000-8100-000000000002','00000000-0000-4000-8100-000000000003','Unauthorized issuer',null,'medium',null,null);
+  raise exception 'A forbidden issuer was accepted';
+ exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+delete from public.user_permissions where user_id='00000000-0000-4000-8100-000000000001'
+ and permission_id=(select id from public.permissions where code='tasks.assign_on_behalf');
+set local role authenticated;
 select public.stage_assign_task_with_issuer('00000000-0000-4000-8100-000000000010',
  '00000000-0000-4000-8100-000000000002','00000000-0000-4000-8100-000000000003',
  'Three independent identities',null,'medium',null,null) as task \gset
