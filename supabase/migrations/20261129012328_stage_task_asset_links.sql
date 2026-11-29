@@ -16,7 +16,10 @@ grant insert (task_id, asset_id) on public.stage_task_assets to authenticated;
 
 create policy stage_task_assets_read on public.stage_task_assets for select to authenticated
 using (
-  exists (select 1 from public.stage_tasks t where t.id = stage_task_assets.task_id)
+  exists (select 1 from public.stage_tasks t where t.id = stage_task_assets.task_id and (
+    (t.owner_id=(select auth.uid()) and (t.show_id is null or public.has_show_access(t.show_id)))
+    or (t.assigned_by=(select auth.uid()) and public.has_permission('team.manage') and public.has_show_access(t.show_id))
+  ))
   and exists (select 1 from public.assets a where a.id = stage_task_assets.asset_id)
 );
 

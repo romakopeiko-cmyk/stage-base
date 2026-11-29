@@ -429,9 +429,10 @@ function locationMetrics(counts) {
 }
 
 const locationReadFields={
-  shows:'id,name,status,description,cover_url,venue,starts_on,ends_on,revision',
+  shows:'id,name,status,description,cover_url,venue,starts_on,ends_on,revision,is_planned',
   warehouses:'id,name,address,description,is_active,kind,cover_url,revision'
 };
+const locationRecord=(table,row)=>table==='shows'&&row.is_planned?{...row,status:'planned'}:row;
 const showStateLabels={active:'Активне',planned:'Підготовка',paused:'Призупинено',archived:'Архів'};
 const warehouseKindLabels={main:'Основний',mobile:'Виїзний',archive:'Архів'};
 const locationDateFormat=new Intl.DateTimeFormat('uk-UA',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
@@ -482,7 +483,7 @@ function locationEditor(table,entry){
       else Object.assign(params,{p_kind:value('kind'),p_address:value('address')});
       const savedId=await take(db.rpc(show?'stage_save_show':'stage_save_warehouse',params));
       try{
-        const saved=await take(db.from(table).select(locationReadFields[table]).eq('id',savedId).single());
+        const saved=locationRecord(table,await take(db.from(table).select(locationReadFields[table]).eq('id',savedId).single()));
         refs[table]=[...(refs[table]||[]).filter(row=>row.id!==saved.id),saved].sort((a,b)=>a.name.localeCompare(b.name,'uk'));
         selectedLocation={table,entry:saved};
         page='location-detail';

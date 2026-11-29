@@ -5,20 +5,20 @@ alter table public.shows
   add column starts_on date,
   add column ends_on date,
   add column revision integer not null default 0,
+  add column is_planned boolean not null default false,
+  add constraint stage_show_planning_state check (not is_planned or status='paused'),
   add constraint stage_show_period_check check (
     (starts_on is null or isfinite(starts_on))
     and (ends_on is null or isfinite(ends_on))
     and (starts_on is null or ends_on is null or starts_on <= ends_on)
   );
-alter table public.shows drop constraint shows_status_check,
-  add constraint shows_status_check check (status in ('active','paused','archived','planned'));
 
 alter table public.warehouses
   add column kind text check (kind in ('main','mobile','archive')),
   add column cover_url text,
   add column revision integer not null default 0;
 
-grant select (venue, starts_on, ends_on, revision) on public.shows to authenticated;
+grant select (venue, starts_on, ends_on, revision, is_planned) on public.shows to authenticated;
 grant select (kind, cover_url, revision) on public.warehouses to authenticated;
 
 insert into public.permissions(code,name,module) values
@@ -209,8 +209,9 @@ begin
   end if;
 
   if p_id is null then
-    insert into public.shows(name,description,status,venue,starts_on,ends_on,cover_url)
-    values(p_name,nullif(btrim(p_description),''),p_status,nullif(btrim(p_venue),''),p_starts,p_ends,p_cover_url)
+    insert into public.shows(name,description,status,is_planned,venue,starts_on,ends_on,cover_url)
+    values(p_name,nullif(btrim(p_description),''),case when p_status='planned' then 'paused' else p_status end,
+      p_status='planned',nullif(btrim(p_venue),''),p_starts,p_ends,p_cover_url)
     returning * into saved;
     if not public.has_show_access(saved.id) then
       insert into public.user_show_access(user_id,show_id,granted_by) values(actor,saved.id,actor);
@@ -226,8 +227,8 @@ begin
     ) then
       raise exception 'Спочатку завершіть активні бронювання шоу.' using errcode='23514';
     end if;
-    update public.shows set name=p_name, description=nullif(btrim(p_description),''),status=p_status,
-      venue=nullif(btrim(p_venue),''),starts_on=p_starts,ends_on=p_ends,cover_url=p_cover_url,revision=revision+1
+    update public.shows set name=p_name, description=nullif(btrim(p_description),''),status=case when p_status='planned' then 'paused' else p_status end,
+      is_planned=(p_status='planned'),venue=nullif(btrim(p_venue),''),starts_on=p_starts,ends_on=p_ends,cover_url=p_cover_url,revision=revision+1
     where id=p_id returning * into saved;
   end if;
   insert into public.audit_log(actor_id,action_type,entity_type,entity_id,show_id,description,old_values,new_values)

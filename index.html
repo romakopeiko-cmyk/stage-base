@@ -284,7 +284,7 @@ async function loadLive(){
  if (accepted) queueMicrotask(()=>toast('Профіль створено. Встановіть пароль у профілі.'));
  const referenceFields={categories:'id,name',...locationReadFields};
  await Promise.all(Object.entries(referenceFields).map(async ([table,fields])=>{
-  refs[table]=await take(db.from(table).select(fields).order('name'));
+  refs[table]=(await take(db.from(table).select(fields).order('name'))).map(row=>locationRecord(table,row));
  }));
  importedCatalog=[];
  catalogPhotoUrls.clear();

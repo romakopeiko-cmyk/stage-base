@@ -47,7 +47,7 @@ select set_config('stage.scoped_show',:'scoped_show',true),set_config('stage.sco
 do $$
 declare s uuid:=current_setting('stage.test_show')::uuid;
 begin
-  if not exists(select id from public.shows where id=current_setting('stage.scoped_show')::uuid)
+  if not exists(select id from public.shows where id=current_setting('stage.scoped_show')::uuid and status='paused' and is_planned)
     or not exists(select id from public.warehouses where id=current_setting('stage.scoped_warehouse')::uuid)
     then raise exception 'The delegated creator lacks scope to the created rows'; end if;
   begin

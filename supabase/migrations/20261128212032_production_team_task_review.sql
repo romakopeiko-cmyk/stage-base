@@ -9,11 +9,13 @@ create index stage_tasks_assigned_by_idx on public.stage_tasks(assigned_by,id) w
 
 alter policy stage_tasks_owner_read on public.stage_tasks using (
   exists (select 1 from public.profiles where id=(select auth.uid()) and is_active)
-  and (
-    (owner_id=(select auth.uid()) and (show_id is null or public.has_show_access(show_id)))
-    or (assigned_by=(select auth.uid()) and public.has_permission('team.manage') and public.has_show_access(show_id))
-  )
+  and owner_id=(select auth.uid()) and (show_id is null or public.has_show_access(show_id))
 );
+create policy stage_tasks_assigner_read on public.stage_tasks for select to authenticated
+  using (
+    exists(select 1 from public.profiles where id=(select auth.uid()) and is_active)
+    and assigned_by=(select auth.uid()) and public.has_permission('team.manage') and public.has_show_access(show_id)
+  );
 create policy stage_tasks_show_update on public.stage_tasks as restrictive for update to authenticated
   using (show_id is null or public.has_show_access(show_id))
   with check (show_id is null or public.has_show_access(show_id));
@@ -151,23 +153,39 @@ revoke execute on function public.stage_decide_team_task(bigint, boolean, text) 
 grant execute on function public.stage_decide_team_task(bigint, boolean, text) to authenticated;
 
 
--- Inherit the parent task’s authorization for the assignee and the assigning reviewer.
-alter policy stage_task_comments_read on public.stage_task_comments
-  using (exists (select 1 from public.stage_tasks t where t.id=task_id));
-alter policy stage_task_comments_write on public.stage_task_comments
-  with check (author_id=(select auth.uid()) and exists(select 1 from public.stage_tasks t where t.id=task_id));
-alter policy stage_task_steps_read on public.stage_task_steps
-  using (exists (select 1 from public.stage_tasks t where t.id=task_id));
+-- Keep the owner-only read policies. Grant reviewer access only on the
+-- specific task they assigned, and only while they may manage its show.
+create policy stage_task_comments_reviewer_read on public.stage_task_comments for select to authenticated
+  using (exists (select 1 from public.stage_tasks t where t.id=stage_task_comments.task_id
+    and t.assigned_by=(select auth.uid()) and public.has_permission('team.manage') and public.has_show_access(t.show_id)));
+create policy stage_task_steps_reviewer_read on public.stage_task_steps for select to authenticated
+  using (exists (select 1 from public.stage_tasks t where t.id=stage_task_steps.task_id
+    and t.assigned_by=(select auth.uid()) and public.has_permission('team.manage') and public.has_show_access(t.show_id)));
+create policy stage_team_task_files_reviewer_read on storage.objects for select to authenticated
+  using (bucket_id='stage-task-files' and exists (select 1 from public.stage_tasks t where
+    t.id::text=split_part(objects.name,'/',1) and t.assigned_by=(select auth.uid())
+    and public.has_permission('team.manage') and public.has_show_access(t.show_id)));
 
-alter policy stage_personal_task_files_read on storage.objects
-  using (bucket_id='stage-task-files' and exists (
-    select 1 from public.stage_tasks t where t.id::text=split_part(name,'/',1)
-  ));
+create policy stage_task_comments_reviewer_write on public.stage_task_comments for insert to authenticated
+  with check (author_id=(select auth.uid()) and exists (select 1 from public.stage_tasks t
+    where t.id=stage_task_comments.task_id and t.assigned_by=(select auth.uid())
+    and public.has_permission('team.manage') and public.has_show_access(t.show_id)));
+
+-- Evidence is writable by the owner of a personal task or the current
+-- assignee of a team task in progress. The original owner policies remain.
+create policy stage_task_steps_assignee_add on public.stage_task_steps as restrictive for insert to authenticated
+  with check (exists (select 1 from public.stage_tasks t where t.id=stage_task_steps.task_id
+    and t.owner_id=(select auth.uid()) and (t.assigned_by is null or t.status='doing')));
+create policy stage_task_steps_assignee_update on public.stage_task_steps as restrictive for update to authenticated
+  using (exists (select 1 from public.stage_tasks t where t.id=stage_task_steps.task_id
+    and t.owner_id=(select auth.uid()) and (t.assigned_by is null or t.status='doing')))
+  with check (exists (select 1 from public.stage_tasks t where t.id=stage_task_steps.task_id
+    and t.owner_id=(select auth.uid()) and (t.assigned_by is null or t.status='doing')));
 alter policy stage_personal_task_files_upload on storage.objects with check (
   bucket_id='stage-task-files'
   and name ~ '^[0-9]+/[0-9a-f-]{36}/[0-9a-f-]{36}-[^/]+$'
   and split_part(name,'/',2)=(select auth.uid())::text
-  and exists (select 1 from public.stage_tasks t where t.id::text=split_part(name,'/',1)
+  and exists (select 1 from public.stage_tasks t where t.id::text=split_part(objects.name,'/',1)
     and t.owner_id=(select auth.uid()) and (t.assigned_by is null or t.status='doing'))
 );
 

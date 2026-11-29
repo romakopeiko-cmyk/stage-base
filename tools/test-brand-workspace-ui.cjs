@@ -65,7 +65,8 @@ function fixture() {
         const id=existing?.id||'00000000-0000-4000-8000-000000000066';
         const patch={id,name:options.p_name,description:options.p_description,cover_url:options.p_cover_url,
           revision:(existing?.revision??-1)+1};
-        if(isShow) Object.assign(patch,{status:options.p_status,venue:options.p_venue,starts_on:options.p_starts,ends_on:options.p_ends});
+        if(isShow) Object.assign(patch,{status:options.p_status==='planned'?'paused':options.p_status,
+          is_planned:options.p_status==='planned',venue:options.p_venue,starts_on:options.p_starts,ends_on:options.p_ends});
         else Object.assign(patch,{kind:options.p_kind,address:options.p_address,is_active:true});
         if(existing) Object.assign(existing,patch); else list.push(patch);
         return {data:id};

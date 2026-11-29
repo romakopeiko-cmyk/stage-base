@@ -406,10 +406,10 @@ async function renderTaskWorkDetails(task, root, thread) {
         .order('created_at',{ascending:false}).limit(100))
     ]);
     if (!root.isConnected || !modal.open) return;
-    const editable=task.owner_id===me.id;
+    const editable=task.owner_id===me.id&&(!task.assigned_by||task.status==='doing');
     const fields=editable?`<details class="stage-task-add"><summary>＋ Додати пункт</summary><form class="stage-task-input" data-add-step><label>Новий пункт
       <input name="content" maxlength="180" required></label><button type="submit">Додати</button></form></details>`:'';
-    const discussion=editable||task.assigned_by===me.id?`<details class="stage-task-add"><summary>＋ Додати коментар</summary><form class="stage-task-input" data-add-comment><label>Написати коментар
+    const discussion=task.owner_id===me.id||task.assigned_by===me.id?`<details class="stage-task-add"><summary>＋ Додати коментар</summary><form class="stage-task-input" data-add-comment><label>Написати коментар
       <textarea name="content" maxlength="4000" required></textarea></label><button type="submit">Надіслати</button></form></details>`:'';
     root.innerHTML=`<section class="stage-section">
       <div class="stage-task-meta"><strong>Прогрес</strong><small data-task-count></small></div>
