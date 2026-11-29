@@ -141,7 +141,18 @@ select e->>'token' as link from jsonb_array_elements(public.stage_claim_asset_ar
 reset role;
 select set_config('test.link',:'link',true) is not null;
 set local role authenticated;
+set local request.jwt.claim.sub='00000000-0000-4000-8100-000000000003';
+do $$ begin
+ begin
+  perform public.stage_get_asset_archive(current_setting('test.archive')::uuid,current_setting('test.link'));
+  raise exception 'The approval link granted access to the wrong recipient';
+ exception when insufficient_privilege then null; end;
+end $$;
 set local request.jwt.claim.sub='00000000-0000-4000-8100-000000000002';
+do $$ begin
+ if public.stage_get_asset_archive(current_setting('test.archive')::uuid,current_setting('test.link'))->>'status'
+    is distinct from 'pending' then raise exception 'The valid approval link did not open the pending request'; end if;
+end $$;
 do $$ begin
  begin
   perform public.stage_get_asset_archive(current_setting('test.archive')::uuid,'wrong-token');
