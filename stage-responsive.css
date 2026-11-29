@@ -93,3 +93,47 @@
   .stage-brand .asset-grid {grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}
   .stage-brand :is(#team-members,#team-invite-rows) {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* One board across pointer types; cards stay wide enough for Ukrainian labels. */
+.stage-brand .task-board {
+  grid-auto-columns:minmax(212px,1fr);
+  gap:10px;
+}
+.stage-brand .task-board.task-board-dragging {scroll-snap-type:none}
+.stage-brand .task-column h2 {white-space:normal;line-height:1.25;overflow-wrap:normal}
+.stage-brand .task-board .task-card-open {grid-template-columns:minmax(0,1fr) auto}
+.stage-brand .task-board .task-card-mark {display:none}
+.stage-brand .task-board .task-card-body {min-width:0}
+.stage-brand .task-board .task-card-body strong {overflow-wrap:anywhere;word-break:normal}
+.stage-brand .task-board .task-card-id {flex-wrap:wrap}
+.stage-brand .task-board .task-status-select {margin:0 6px 6px;width:calc(100% - 12px);min-height:36px}
+.stage-brand .task-board .task-column.task-drop-target {border-color:var(--stage-yellow);background:var(--stage-yellow-soft)}
+.stage-brand .task-board .task-dragging {opacity:.5}
+.stage-brand .task-drag-handle {touch-action:none;cursor:grab;min-height:36px;width:40px;margin:3px 6px;border:1px solid var(--stage-line);padding:4px;background:transparent}
+.stage-brand .task-drag-handle:active {cursor:grabbing}
+.stage-brand .task-drag-handle svg {width:18px;height:18px}
+.task-drag-preview {position:fixed;z-index:30;inset:0 auto auto 0;pointer-events:none;
+  border:1px solid var(--stage-yellow);background:var(--stage-raised);color:var(--stage-ink);border-radius:var(--stage-radius);
+  padding:8px 12px;margin:12px 0 0 10px;max-width:190px;overflow-wrap:anywhere}
+.stage-brand #task-metrics button {min-width:0;width:100%;margin:0;padding:8px 4px;line-height:1.25;text-align:left;overflow-wrap:anywhere}
+.stage-brand #task-metrics button[aria-pressed="true"] {border-color:var(--stage-yellow);background:var(--stage-yellow);color:#161200}
+.stage-brand #task-metrics button[aria-pressed="true"] small {color:inherit}
+.stage-brand .task-archive-action {color:var(--stage-red);border:1px solid var(--stage-line);background:transparent;margin:5px 8px;padding:5px 9px}
+.stage-brand :is(input,textarea,select):-webkit-autofill {
+  -webkit-text-fill-color:var(--stage-ink);
+  -webkit-box-shadow:0 0 0 1000px var(--stage-raised) inset;
+  caret-color:var(--stage-ink);
+}
+@media(max-width:599px){
+ .stage-brand .task-board {grid-auto-columns:minmax(214px,75%)}
+ .stage-brand .task-board .task-column {padding:8px}
+ .stage-brand .task-views {flex-wrap:wrap}
+}
+
+.stage-brand .task-party-list {display:flex;flex-wrap:wrap;gap:6px 12px}
+.stage-brand .task-party {display:inline-flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere}
+.stage-brand .task-party > span:last-child {display:grid;min-width:0;line-height:1.25}
+.stage-brand .task-party .task-avatar {flex:none;width:23px;height:23px;font-size:9px;padding:0}
+.stage-brand .task-party small {font-size:10px}
+.stage-brand .task-party-filters [aria-pressed="true"] {background:var(--stage-yellow-soft);color:var(--stage-yellow)}
+.stage-brand .task-board .task-card-open {grid-template-columns:minmax(0,1fr)}

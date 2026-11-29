@@ -3,7 +3,7 @@
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 
-function fixture() {
+function fixture(board=false) {
   const id='00000000-0000-4000-8000-000000000061';
   const show='00000000-0000-4000-8000-000000000062';
   const store='00000000-0000-4000-8000-000000000063';
@@ -14,7 +14,7 @@ function fixture() {
     profiles:[profile],roles:[{code:'employee',name:'Працівник'}],
     shows:[{id:show,name:'Тестове шоу',status:'active',description:'Опис шоу'}],
     warehouses:[{id:store,name:'Тестовий склад',address:'Сценічна 1'}],
-    stage_tasks:[{id:41,owner_id:id,title:'Підготувати декорації',description:'Перевірити комплектність',priority:'high',status:'doing'}],
+    stage_tasks:[{id:41,owner_id:id,title:'Підготувати декорації',description:'Перевірити комплектність',priority:'high',status:board?'planned':'doing'}],
     assets:[{id:asset,name:'Тестова арка для завдання',inventory_number:'LINK-ASSET-1',tracking_type:'set',
       warehouse_id:store,show_id:show,location_type:'warehouse',is_archived:false,condition:'good',quantity:1,unit:'компл.'}],
     stage_task_assets:[],stage_show_phases:[],stage_show_files:[],
@@ -41,6 +41,10 @@ function fixture() {
         return this;
       },
       then(resolve,reject){
+        if(patch && table==='stage_tasks'&&window.rejectNextTaskMove){
+          window.rejectNextTaskMove=false;
+          return Promise.resolve({data:null,error:{code:'42501',message:'Сервер відхилив зміну'}}).then(resolve,reject);
+        }
         if(patch) list.forEach(row=>Object.assign(row,patch));
         return Promise.resolve({data:one?list[0]:list,error:null}).then(resolve,reject);
       }
@@ -52,8 +56,8 @@ function fixture() {
     stage_catalog_favorites:[],stage_catalog_stock_now:[],
     stage_list_stock:{can_transfer:true,approved:[],outstanding:[]},
     stage_warehouse_inventory:{can_create:true,sessions:[],items:[]},
-    stage_list_repairs:{can_report:true,repairs:[]},stage_team_task_people:[{id:worker,name:'Виконавець'}],
-    stage_task_assignee_names:[{task_id:42,name:'Виконавець'}]
+    stage_list_repairs:{can_report:true,repairs:[]},stage_task_party_options:[{id:worker,name:'Виконавець'}],
+    stage_task_participants:[{task_id:42,assignee_name:'Виконавець'}]
   };
   window.supabase={createClient:()=>({
     auth:{getSession:async()=>({data:{session:{user:{id,email:'fixture@example.invalid'}}}})},
@@ -71,7 +75,7 @@ function fixture() {
         if(existing) Object.assign(existing,patch); else list.push(patch);
         return {data:id};
       }
-      if(name==='stage_team_task_assign'){
+      if(name==='stage_assign_task_with_issuer'){
         rows.stage_tasks.push({id:42,title:options.p_title,owner_id:worker,assigned_by:id,
           show_id:show,priority:'medium',status:'review'});
         return {data:42};
@@ -137,7 +141,7 @@ async function test() {
       await page.getByRole('dialog').getByLabel('Назва',{exact:true}).fill('Командне завдання');
       await page.getByRole('dialog').getByRole('button',{name:'Призначити',exact:true}).click();
       await page.locator('.task-filter-panel summary').click();
-      await page.getByLabel('Учасники').selectOption('team');
+      await page.locator('#task-scope').selectOption('team');
       await page.locator('.task-card').getByText('Підготувати декорації',{exact:true}).waitFor({state:'hidden'});
       await page.getByLabel('Шоу',{exact:true}).selectOption({label:'Тестове шоу'});
       await page.getByRole('main').getByText('Командне завдання',{exact:true}).click();
@@ -265,4 +269,5 @@ async function test() {
   console.log('PASS BRAND MASTER workflow on '+(process.env.STAGE_WIDTHS||'320,390,834,1440')+' px');
 }
 
-test().catch(error=>{console.error(error);process.exitCode=1;});
+module.exports={fixture};
+if(require.main===module) test().catch(error=>{console.error(error);process.exitCode=1;});
