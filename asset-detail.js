@@ -25,7 +25,7 @@ function renderAssetDetail(a) {
     ['Теги',a.tags?.join(', ')],['Коментар',a.notes],
     ['Строк перевірки',a.inspection_due_at?new Date(a.inspection_due_at).toLocaleDateString('uk-UA'):'']
   ].filter(([,value])=>value!=null&&value!=='');
-  app.innerHTML=`<div class="asset-gallery${kit?' asset-kit-gallery':''}" id="livephotos">${catalogThumbnail({...a,import_id:true})}</div>
+  app.innerHTML=`<div class="stage-asset-workspace"><div class="stage-asset-media"><div class="asset-gallery${kit?' asset-kit-gallery':''}" id="livephotos">${catalogThumbnail({...a,import_id:true})}</div></div><div class="stage-asset-content">
     <div class="asset-title-row${kit?' asset-kit-title':''}"><h1 class="asset-detail-title">${esc(displayAssetName(a))}</h1>${catalogConditionBadge(a.condition)}</div>
     ${a.inventory_number&&!kit?`<p class="asset-inventory">${esc(a.inventory_number)}</p>`:''}
     <div class="asset-summary${kit?' asset-kit-summary':''}">${summary.map(([icon,label,value])=>`<div class="stage-section">${ico(icon)}<div>
@@ -37,7 +37,7 @@ function renderAssetDetail(a) {
     <div id="livefiles"></div>
     ${a.qr_code?`<${printQR?'button type="button" id="asset-qr" aria-label="Друк QR-етикетки"':'div'} class="stage-section asset-qr-row">${ico('lookup')}
       <span><strong>QR-код</strong><small>${esc(a.qr_code)}</small></span>${printQR?'<span aria-hidden="true">›</span>':''}</${printQR?'button':'div'}>`:''}
-    <div id="asset-detail-toolbar" class="asset-detail-toolbar"></div><div id="liveextra"></div>`;
+    <div id="asset-detail-toolbar" class="asset-detail-toolbar"></div><div id="liveextra"></div></div></div>`;
   const qr=app.querySelector('#asset-qr');
   if(qr) qr.onclick=()=>printAssetLabel(a).catch(fail);
   const toolbar=app.querySelector('#asset-detail-toolbar');

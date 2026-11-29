@@ -234,14 +234,33 @@ async function run(){
 
     await menu.click();
     await dlg.getByRole('button',{name:'Надати адміністративний доступ'}).click();
-    await dlg.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await dlg.getByRole('button',{name:'Надати доступ',exact:true}).click();
     await dlg.waitFor({state:'hidden'});
     assert.equal(psql(`select is_admin from public.profiles where id='${worker}'`),'t');
+    await admin.getByRole('button',{name:'Адміністратори',exact:true}).waitFor();
+    assert.equal(await admin.getByRole('button',{name:'Адміністратори',exact:true}).getAttribute('aria-pressed'),'true');
+    await row.getByText('Адміністратор',{exact:true}).waitFor();
+    await member.getByRole('button',{name:'Команда',exact:true}).waitFor({timeout:30000});
+    assert.equal(await request('rest/v1/rpc/has_permission',{permission_code:'team.invite'},memberToken),true);
+    const forbidden=await fetch(new URL('rest/v1/rpc/stage_v4_set_member_admin',base),{
+      method:'POST',headers:{Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},
+      body:JSON.stringify({p_member:leader.id,p_admin:true})});
+    assert.equal(forbidden.status,403);
+    await member.reload();
+    await member.getByRole('button',{name:'Команда',exact:true}).waitFor();
+    await member.getByRole('button',{name:'Вийти з акаунта'}).click();
+    await login(member,newEmail,password);
+    await member.getByRole('button',{name:'Профіль',exact:true}).click();
+    await member.getByRole('button',{name:'Команда',exact:true}).waitFor();
     await menu.click();
     await dlg.getByRole('button',{name:'Відкликати адміністративний доступ'}).click();
-    await dlg.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await dlg.getByRole('button',{name:'Відкликати доступ',exact:true}).click();
     await dlg.waitFor({state:'hidden'});
     assert.equal(psql(`select is_admin from public.profiles where id='${worker}'`),'f');
+    await row.getByText('Адміністратор',{exact:true}).waitFor({state:'hidden'});
+    await member.getByRole('button',{name:'Команда',exact:true}).waitFor({state:'hidden',timeout:30000});
+    assert.equal(await request('rest/v1/rpc/has_permission',{permission_code:'team.invite'},memberToken),false);
+    assert.equal(await request('rest/v1/rpc/has_permission',{permission_code:'assets.edit'},memberToken),true);
 
     await menu.click();
     await dlg.getByRole('button',{name:'Прибрати з команди',exact:true}).click();
@@ -281,7 +300,7 @@ async function run(){
     await revoked.getByRole('heading',{name:'Посилання недійсне'}).waitFor();
     assert.equal(psql(`select (archived_at is not null)::int from public.user_invitations where email='${unaccepted}'`),'1');
     assert.deepEqual(errors,[]);
-    console.log('PASS real Chromium + GoTrue + PostgreSQL/PostgREST + SMTP: invitation, scopes, password, permissions in an existing session, deactivation/reactivation, email confirmation and recovery.');
+    console.log('PASS real Chromium + GoTrue + PostgreSQL/PostgREST + SMTP: invitation, scopes, password, permissions in an existing session, deactivation/reactivation, admin delegation and revocation, email confirmation and recovery.');
   }finally{await browser.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

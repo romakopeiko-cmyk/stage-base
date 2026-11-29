@@ -171,13 +171,7 @@ async function renderTeamOnboarding() {
       if(recipients.length) addTeamAction(actions,'Передати активні завдання',()=>transferTeamTasks(member,recipients));
     }
     if (member.editable && member.active && data.can_delegate_admin) {
-      const title = member.admin?'Відкликати адміністративний доступ':'Надати адміністративний доступ';
-      addTeamAction(actions,title,()=>form(title,`<p>${esc(member.name)}</p><p class="team-error" role="alert"></p>`,async()=>{
-        try {
-          await take(db.rpc('stage_v1_set_catalog_admin',{p_member:member.id,p_admin:!member.admin}));
-          return true;
-        } catch(error) {modal.querySelector('.team-error').textContent=teamErrorMessage(error);return false;}
-      }),member.admin);
+      addTeamAction(actions,teamAdminActionLabel(member),()=>editMemberAdmin(member),member.admin);
     }
     entry.querySelector('.team-member-menu').onclick=()=>openTeamActions(member.name,actions);
     memberList.append(entry);
@@ -266,6 +260,7 @@ function openTeamActions(title,actions) {
 
 function teamErrorMessage(error) {
   if(error.code==='42501') return 'Цю дію заборонено. Перевірте доступ працівника та ваші дозволи.';
+  if(error.code==='23514') return 'Сервер не підтвердив адміністративні права. Оновіть список та перевірте статус.';
   if(error.code==='22023') return 'Перевірте введені дані.';
   if(error.code==='PGRST202') return 'Серверну частину ще не оновлено. Спробуйте пізніше.';
   return 'Не вдалося зберегти зміни. Перевірте з’єднання та спробуйте ще раз.';
@@ -276,7 +271,10 @@ function addTeamAction(container,label,action,danger=false) {
   button.type = 'button';
   button.textContent = label;
   if(danger) button.classList.add('team-danger');
-  button.onclick = () => {modal.close();modal.classList.remove('catalog-filter-sheet');modal.removeAttribute('aria-labelledby');action();};
+  button.onclick = () => {
+    modal.addEventListener('close',action,{once:true});
+    modal.close();
+  };
   container.append(button);
 }
 
@@ -351,9 +349,40 @@ function onboardingForm(data) {
   bindTeamChoices();
 }
 
+function teamAdminActionLabel(member) {
+  return member.admin?'Відкликати адміністративний доступ':'Надати адміністративний доступ';
+}
+
+function editMemberAdmin(member) {
+  const enable=!member.admin;
+  const title=teamAdminActionLabel(member);
+  form(title,`<p class="team-editor-subtitle">${esc(member.name)}</p>
+    <p>${enable?'Працівник зможе запрошувати людей і керувати дозволеними йому правами команди.'
+      :'Працівник втратить доступ до запрошень і керування правами команди.'}</p>
+    <p class="team-note">Індивідуальні дозволи на роботу з майном, шоу та складами зберігаються.</p>
+    <p class="team-error" role="alert"></p>`,async()=>{
+    const feedback=modal.querySelector('.team-error');
+    try {
+      const saved=await take(db.rpc('stage_v4_set_member_admin',{p_member:member.id,p_admin:enable}));
+      if(saved?.id!==member.id || saved.admin!==enable || saved.can_invite!==enable || saved.can_manage_permissions!==enable) {
+        feedback.textContent='Сервер не підтвердив зміну. Оновіть список і перевірте статус працівника.';
+        return false;
+      }
+      teamTab='members';
+      teamFilter=enable?'admin':'all';
+      toast(enable?'Адміністративний доступ надано.':'Адміністративний доступ відкликано.');
+      return true;
+    } catch(error) {feedback.textContent=teamErrorMessage(error);return false;}
+  });
+  modal.querySelector('[type=submit]').textContent=enable?'Надати доступ':'Відкликати доступ';
+}
+
 function editCatalogMember(member,data) {
   form('Права доступу',`<div class="team-form">
     <p class="team-editor-subtitle">${esc(member.name)}</p>
+    <div class="team-admin-status"><strong>Адміністративний доступ</strong>
+      <span class="stage-pill" data-tone="${member.admin?'waiting':'neutral'}">${member.admin?'Надано':'Не надано'}</span>
+      <small>Керується окремо через меню дій працівника.</small></div>
     ${teamScopes(data,member)}
     </div><p class="team-summary" aria-live="polite"></p><p class="team-error" role="alert"></p>`, async values=>{
     try {

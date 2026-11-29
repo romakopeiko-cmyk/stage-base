@@ -305,6 +305,13 @@ function liveResults() {
   const noun=({one:'позицію',few:'позиції',many:'позицій'})[catalogPlural.select(count)]||'позицій';
   document.querySelector('#livecount').textContent=`Знайдено ${count} ${noun}`;
   container.replaceChildren();
+  if(count&&catalog.layout==='list'){
+    const head=document.createElement('div');
+    head.className='catalog-table-heading';
+    head.setAttribute('aria-hidden','true');
+    head.innerHTML='<span>Майно</span><span>Інв. номер</span><span>Шоу</span><span>Місце</span><span>Кількість</span><span>Стан</span>';
+    container.append(head);
+  }
   for(const {asset:a,name} of matching.slice(0,catalogVisible)) {
     const item=document.createElement('button');
     item.type='button';
@@ -318,9 +325,9 @@ function liveResults() {
     const quantity=esc(a.quantity==null?'—':quantityLabel(a));
     item.setAttribute('aria-label',name+', '+(a.inventory_number||'без інвентарного номера'));
     item.innerHTML=catalog.layout==='list'
-      ? `${catalogThumbnail(a)}<span class="catalog-item-info">
-        <strong>${esc(name)}</strong><small>${code}</small>
-        <small>${ico('layers')}${esc(showLabel)}</small><small>${ico('pin')}${esc(confirmedLocation(a))}</small>
+      ? `<span class="catalog-list-picture">${catalogThumbnail(a)}</span><span class="catalog-item-info">
+        <strong class="catalog-list-name">${esc(name)}</strong><small class="catalog-list-code">${code}</small>
+        <small class="catalog-list-show">${ico('layers')}${esc(showLabel)}</small><small class="catalog-list-place">${ico('pin')}${esc(confirmedLocation(a))}</small>
       </span><span class="catalog-item-side"><strong aria-label="${esc(quantityLabel(a))}">${a.quantity==null?'—':esc(quantityLabel(a))}</strong>${badge}</span>
       <span class="catalog-chevron" aria-hidden="true">›</span>`
       : `<span class="catalog-grid-photo">${catalogThumbnail(a)}${badge}</span><span class="catalog-item-info">
