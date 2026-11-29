@@ -290,9 +290,9 @@ function liveResults() {
         <small>${ico('layers')}${esc(showLabel)}</small><small>${ico('pin')}${esc(confirmedLocation(a))}</small>
       </span><span class="catalog-item-side"><strong aria-label="${esc(quantityLabel(a))}">${a.quantity==null?'—':esc(quantityLabel(a))}</strong>${badge}</span>
       <span class="catalog-chevron" aria-hidden="true">›</span>`
-      : `${catalogThumbnail(a)}<span class="catalog-item-info">
-        <strong>${esc(name)}</strong><small class="catalog-item-meta">${number} · ${esc(quantityLabel(a))}</small>
-        <small>${esc(showLabel)}</small>${badge}</span>`;
+      : `<span class="catalog-grid-photo">${catalogThumbnail(a)}${badge}</span><span class="catalog-item-info">
+        <strong>${esc(name)}</strong><small>${esc([a.category_id?nameOf('categories',a.category_id):a.category_hint,showLabel].filter(Boolean).join(' · '))}</small>
+        <span class="catalog-grid-meta"><small>${ico('box')}${number}</small><small>${ico('layers')}${esc(quantityLabel(a))}</small></span></span>`;
     item.onclick=()=>{
       catalogScroll=window.scrollY;
       returnToCatalog=true;

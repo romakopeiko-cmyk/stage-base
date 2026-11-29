@@ -640,3 +640,24 @@ html.stage-brand {
 .stage-brand #team-members .stage-pill {font-size:10px;margin-top:2px}
 .stage-brand #team-add {display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:57px;text-align:left;border-style:solid}
 #team-add svg {width:23px;height:23px}
+.catalog-grid-photo {display:block;position:relative}
+.stage-brand .asset-grid .catalog-thumb {aspect-ratio:16/9;border-radius:10px 10px 0 0}
+.catalog-grid-photo > .catalog-condition {position:absolute;z-index:1;inset:6px auto auto 6px;box-shadow:0 1px 4px #0007}
+.stage-brand .asset-grid .catalog-item-info {gap:3px;padding:7px}
+.stage-brand .asset-grid .catalog-item-info strong {min-height:0}
+.catalog-grid-meta {display:flex;justify-content:space-between;gap:6px}
+.catalog-grid-meta small {display:flex;gap:4px;align-items:center}
+.stage-brand .asset-add-photo > .catalog-thumb {width:68px;max-width:68px;min-width:0;aspect-ratio:1;border-radius:9px}
+.stage-brand .asset-add-photo > .catalog-thumb img {object-fit:cover}
+.stage-brand .asset-edit-photo {grid-template-columns:68px minmax(0,1fr);align-items:center;justify-items:start;gap:12px}
+.stage-brand .asset-edit-photo > img:not([hidden]) {grid-column:1/-1}
+@media(max-width:599px){
+ .stage-brand .task-board {grid-auto-columns:minmax(109px,calc((100% - 16px)/3))}
+ .stage-brand .task-board .task-column {padding:5px;min-height:320px}
+ .stage-brand .task-board .task-card-open {grid-template-columns:minmax(0,1fr);padding:6px;gap:3px}
+ .stage-brand .task-board .task-card-mark {display:none}
+ .stage-brand .task-board .task-card-open strong {font-size:12px}
+ .stage-brand .task-board .task-card-id {flex-wrap:wrap}
+ .stage-brand .task-board .task-card-meta {gap:3px;font-size:10px}
+ .stage-brand .task-board .task-status-select {margin:0 4px 4px;width:calc(100% - 8px);padding:2px;min-height:29px}
+}

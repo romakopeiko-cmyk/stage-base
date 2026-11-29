@@ -37,7 +37,7 @@ function renderAssetDetail(a) {
     <div id="livefiles"></div>
     ${a.qr_code?`<${printQR?'button type="button" id="asset-qr" aria-label="Друк QR-етикетки"':'div'} class="stage-section asset-qr-row">${ico('lookup')}
       <span><strong>QR-код</strong><small>${esc(a.qr_code)}</small></span>${printQR?'<span aria-hidden="true">›</span>':''}</${printQR?'button':'div'}>`:''}
-    <div id="liveextra"></div><div id="asset-detail-toolbar" class="asset-detail-toolbar"></div>`;
+    <div id="asset-detail-toolbar" class="asset-detail-toolbar"></div><div id="liveextra"></div>`;
   const qr=app.querySelector('#asset-qr');
   if(qr) qr.onclick=()=>printAssetLabel(a).catch(fail);
   const toolbar=app.querySelector('#asset-detail-toolbar');

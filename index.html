@@ -324,7 +324,7 @@ function liveForm(asset){
     ${field('inventory_number','Інвентарний номер','text',true)}`}
   </div>`;
  form(asset?'Редагувати майно':'Додати майно',`
-  ${photo?`<label class="asset-add-photo">
+  ${photo?`<label class="asset-add-photo${asset?' asset-edit-photo':''}">
    ${asset?catalogThumbnail(asset):ico('plus')}<span>Додати фото</span>
    <input type="file" name="photo" accept="image/*" aria-label="Додати фото"><img alt="Попередній перегляд фото" hidden>
   </label>`:''}
