@@ -3,7 +3,8 @@ insert into auth.users(id,email,email_confirmed_at) values
  ('00000000-0000-4000-8000-000000009901','lead@example.invalid',now()),
  ('00000000-0000-4000-8000-000000009902','new@example.invalid',now()),
  ('00000000-0000-4000-8000-000000009903','existing@example.invalid',now()),
- ('00000000-0000-4000-8000-000000009904','revoked@example.invalid',now());
+ ('00000000-0000-4000-8000-000000009904','revoked@example.invalid',now()),
+ ('00000000-0000-4000-8000-000000009905','delegate@example.invalid',now());
 insert into public.roles(code,name) values ('creative_producer','Lead'),('employee','Employee') on conflict(code) do nothing;
 insert into public.profiles(id,full_name,role_id,is_active,is_admin)
 select u.id,'Synthetic worker',r.id,true,r.code='creative_producer'
@@ -29,6 +30,14 @@ do $$ begin
 end $$;
 select public.stage_v2_prepare_invitation('new@example.invalid','New worker',null,'Stage lighting','{}',null,null,true,false) as fresh \gset
 select public.stage_v2_prepare_invitation('revoked@example.invalid','Removed invite',null,null,'{}',null,null,false,true) as erased \gset
+select public.stage_v2_prepare_invitation('delegate@example.invalid','Delegate',null,null,'{}','{}','{}',false,true) as delegate_invite \gset
+select set_config('test.tracked_invite',:'fresh',true);
+do $$ begin
+  begin
+    perform public.stage_v1_retry_invitation(current_setting('test.tracked_invite')::uuid);
+    raise exception 'Old Edge Function can overwrite a tracked invitation';
+  exception when insufficient_privilege then null; end;
+end $$;
 reset role;
 set local role service_role;
 select public.stage_v2_start_invite_delivery(:'fresh','00000000-0000-4000-8000-000000009901')->>'attempt' as failed \gset
@@ -37,11 +46,27 @@ select public.stage_v2_start_invite_delivery(:'fresh','00000000-0000-4000-8000-0
 select public.stage_v2_finish_invite_delivery(:'fresh',:'fresh_attempt',null);
 select public.stage_v2_start_invite_delivery(:'erased','00000000-0000-4000-8000-000000009901')->>'attempt' as erased_attempt \gset
 select public.stage_v2_finish_invite_delivery(:'erased',:'erased_attempt',null);
+select public.stage_v2_start_invite_delivery(:'delegate_invite','00000000-0000-4000-8000-000000009901')->>'attempt' as delegate_attempt \gset
+select public.stage_v2_finish_invite_delivery(:'delegate_invite',:'delegate_attempt',null);
 reset role;
 select set_config('test.invite_attempt',:'fresh_attempt',true),set_config('test.old_attempt',:'failed',true),
   set_config('test.erased_attempt',:'erased_attempt',true);
 set local role authenticated;
 select public.stage_v2_archive_invitation(:'erased',true);
+set local request.jwt.claim.sub='00000000-0000-4000-8000-000000009905';
+select public.stage_v2_password_setup_allowed(:'delegate_attempt');
+reset role;
+update auth.users set encrypted_password='synthetic-admin-fixture' where id='00000000-0000-4000-8000-000000009905';
+set local role authenticated;
+select public.stage_v2_claim_invitation(:'delegate_attempt');
+do $$ begin
+  if not public.has_permission('team.permissions') or public.has_permission('writeoffs.authorize') then
+    raise exception 'Delegated admin received incorrect permissions'; end if;
+  begin
+    perform public.stage_v2_prepare_invitation('delegated-admin@example.invalid','No permission',null,null,'{}','{}','{}',false,true);
+    raise exception 'Delegated administrator can grant administrator rights';
+  exception when insufficient_privilege then null; end;
+end $$;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000009904';
 do $$ begin
   if public.stage_v2_password_setup_allowed(current_setting('test.erased_attempt')::uuid)

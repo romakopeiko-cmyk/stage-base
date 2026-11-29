@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {stripTypeScriptTypes} from 'node:module';
 import vm from 'node:vm';
 
-const source=stripTypeScriptTypes(await readFile(new URL('../supabase/functions/stage-v1-invite/index.ts',import.meta.url),'utf8'));
+const source=stripTypeScriptTypes(await readFile(new URL('../supabase/functions/stage-v2-invite/index.ts',import.meta.url),'utf8'));
 const host='https://romakopeiko-cmyk.github.io';
 const prod='https://xyjbhmoeczfzxplfvjtu.supabase.co';
 const calls=[];

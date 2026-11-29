@@ -208,7 +208,7 @@ function addTeamAction(container,label,action) {
 }
 
 async function sendTeamInvitation(body) {
-  return take(db.functions.invoke('stage-v1-invite',{body}));
+  return take(db.functions.invoke('stage-v2-invite',{body}));
 }
 
 async function inviteError(error) {
