@@ -99,7 +99,8 @@ function catalogFavoriteButton(asset,refresh){
 
 function catalogStockBadge(asset){
   const state=availabilityOf(asset);
+  const icon=({available:'check',limited:'info',unavailable:'lock',unverified:'info'})[state];
   return Object.hasOwn(availabilityLabels,state)
-    ? `<span class="catalog-condition catalog-stock-badge" data-stock="${state}">${availabilityLabels[state]}</span>`
+    ? `<span class="catalog-condition catalog-stock-badge" data-stock="${state}">${ico(icon)}<span>${availabilityLabels[state]}</span></span>`
     :catalogConditionBadge(asset.condition);
 }

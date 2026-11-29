@@ -13,7 +13,8 @@ function supabaseFixture(){
   const real=[{id:asset,name:'Акустична система',inventory_number:'REAL-1',warehouse_id:warehouse,category_id:category,
     show_id:show,location_type:'warehouse',condition:'good',tracking_type:'set',quantity:1,unit:'шт.',created_at:'2024-01-01',updated_at:'2025-01-01'}];
   const imported=Array.from({length:1063},(_,i)=>({
-    import_id:i+1,inventory_number:'IMP-'+(i+1),name:i===1062?'  -- “яскрава   фінальна декорація”  —  ':'Реквізит '+(i+1),
+    import_id:i+1,inventory_number:i===0?'IMP-01-VERY-LONG-INVENTORY-CODE-0001':'IMP-'+(i+1),
+    name:i===1062?'  -- “яскрава   фінальна декорація”  —  ':i===0?'Арка зі складним описом для перевірки кількох рядків у картці майна':'Реквізит '+(i+1),
     show_id:i%2===0?show:null,warehouse_id:warehouse,show_hint:i%2===0?'Тестове шоу':null,
     quantity:null,created_at:'2025-01-01',updated_at:'2026-01-01'
   }));
@@ -58,25 +59,44 @@ async function test(){
       await page.goto(process.env.STAGE_CATALOG_TEST_URL||'http://127.0.0.1:18824/');
       await page.waitForFunction(()=>!!me?.catalogPermissions);
       await page.evaluate(()=>go('catalog'));
-      await page.getByText('Усі 1064',{exact:true}).waitFor();
+      await page.getByText('Знайдено 1064 позиції',{exact:true}).waitFor();
       const cards=page.locator('.catalog-item');
       assert.equal(await cards.count(),36);
       assert((await cards.first().boundingBox()).y<450,'First catalog card is below the fold');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+      const geometry=await page.locator('.catalog-grid-card').evaluateAll(entries=>{
+        const heights=entries.map(entry=>entry.getBoundingClientRect().height);
+        return {heightSpread:Math.max(...heights)-Math.min(...heights),visibleCodes:entries.every(entry=>{
+          const code=entry.querySelector('.catalog-identifier');
+          return code.title===code.textContent && getComputedStyle(code).whiteSpace==='nowrap';
+        })};
+      });
+      assert(geometry.heightSpread<=1,'Gallery cards must preserve a single geometry');
+      assert(geometry.visibleCodes,'Full inventory numbers must remain available');
+      const filterFits=await page.locator('.catalog-quick').evaluate(row=>{
+        const outer=row.getBoundingClientRect();
+        return [...row.children].every(item=>item.getBoundingClientRect().right<=outer.right+1);
+      });
+      assert(filterFits,'Quick filters must fit without clipping');
 
       const cols=await page.locator('.asset-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
       assert.equal(cols,width<650?2:width<920?3:4);
 
       const kinds=page.getByRole('group',{name:'Розділи каталогу'});
-      await kinds.getByRole('button',{name:'Комплекти'}).click();
-      await page.getByText('Усі 1',{exact:true}).waitFor();
+      await kinds.getByRole('button',{name:'Конструкції'}).waitFor();
+      await page.getByRole('button',{name:'Фільтри',exact:true}).click();
+      const typeSheet=page.getByRole('dialog');
+      await typeSheet.locator('summary').filter({hasText:'Розділ каталогу'}).click();
+      await typeSheet.getByRole('button',{name:'Комплекти',exact:true}).click();
+      await typeSheet.getByRole('button',{name:'Застосувати',exact:true}).click();
+      await page.getByText('Знайдено 1 позицію',{exact:true}).waitFor();
       assert.match(await cards.first().textContent(),/Акустична система/);
       await kinds.getByRole('button',{name:'Всі позиції'}).click();
-      await page.getByText('Усі 1064',{exact:true}).waitFor();
+      await page.getByText('Знайдено 1064 позиції',{exact:true}).waitFor();
 
       await page.getByRole('button',{name:'Наявність зараз',exact:true}).click();
       await page.getByRole('dialog').getByRole('button',{name:'В наявності',exact:true}).click();
-      await page.getByText('Усі 1',{exact:true}).waitFor();
+      await page.getByText('Знайдено 1 позицію',{exact:true}).waitFor();
       await page.locator('.catalog-grid-card').getByRole('button',{name:'Додати в обране'}).click();
       await page.getByRole('button',{name:'Прибрати з обраного'}).waitFor();
       await page.getByRole('button',{name:'Прибрати фільтр В наявності'}).click();
@@ -85,18 +105,19 @@ async function test(){
       await favoriteSheet.locator('summary').filter({hasText:'Обране'}).click();
       await favoriteSheet.getByRole('button',{name:'В обраному',exact:true}).click();
       await favoriteSheet.getByRole('button',{name:'Застосувати',exact:true}).click();
-      await page.getByText('Усі 1',{exact:true}).waitFor();
+      await page.getByText('Знайдено 1 позицію',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Прибрати з обраного'}).click();
-      await page.getByText('Усі 0',{exact:true}).waitFor();
+      await page.getByText('Знайдено 0 позицій',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Фільтри',exact:true}).click();
       await favoriteSheet.getByRole('button',{name:'Скинути всі',exact:true}).click();
-      await page.getByText('Усі 1064',{exact:true}).waitFor();
+      await page.getByText('Знайдено 1064 позиції',{exact:true}).waitFor();
 
       await page.getByText('Майно та склад',{exact:true}).click();
       assert.equal(await page.locator('#catalog-metrics div').filter({hasText:'Записів у каталозі'}).locator('strong').textContent(),'1064');
       assert.equal(await page.locator('#catalog-metrics div').filter({hasText:'Не перевірено'}).locator('strong').textContent(),'1063');
       assert.equal(await page.locator('#catalog-metrics div').filter({hasText:'На складах'}).locator('strong').textContent(),'1');
       await page.getByText('Майно та склад',{exact:true}).click();
+      await page.getByRole('button',{name:'Список',exact:true}).click();
       const filterButton=page.locator('#catalog-filters');
       const counter=page.locator('#catalog-filter-count');
       await page.locator('.catalog-quick').getByRole('button',{name:'Шоу',exact:true}).click();
@@ -110,7 +131,7 @@ async function test(){
       assert(await dialog.isHidden());
       assert.equal(await counter.textContent(),'1');
       await page.getByRole('button',{name:'Шоу: Тестове шоу'}).waitFor();
-      await page.getByText('Усі 533',{exact:true}).waitFor();
+      await page.getByText('Знайдено 533 позиції',{exact:true}).waitFor();
 
       await filterButton.click();
       assert.equal(await dialog.locator('select').count(),0);
@@ -125,7 +146,7 @@ async function test(){
       await dialog.getByRole('button',{name:'Не перевірено',exact:true}).click();
       await dialog.getByRole('button',{name:'Застосувати'}).click();
       assert.equal(await counter.textContent(),'2');
-      await page.getByText('Усі 532',{exact:true}).waitFor();
+      await page.getByText('Знайдено 532 позиції',{exact:true}).waitFor();
 
       await page.getByRole('button',{name:'Пошук',exact:true}).click();
       const search=page.getByRole('searchbox',{name:'Пошук майна'});
@@ -148,7 +169,7 @@ async function test(){
       await page.getByRole('button',{name:'Редагувати'}).click();
       assert.equal(await page.locator('dialog [name=name]').inputValue(),'  -- “яскрава   фінальна декорація”  —  ');
       await page.getByRole('button',{name:'Скасувати'}).click();
-      await page.getByRole('button',{name:'← Каталог'}).click();
+      await page.goBack();
       assert.equal(await search.inputValue(),'Яскрава фінальна декорація');
       assert.equal(await counter.textContent(),'2');
       await page.getByRole('button',{name:'Прибрати фільтр Тестове шоу'}).click();
@@ -168,7 +189,7 @@ async function test(){
       await page.reload();
       await page.waitForFunction(()=>!!me?.catalogPermissions);
       await page.evaluate(()=>go('catalog'));
-      await page.getByText('Усі 1064',{exact:true}).waitFor();
+      await page.getByText('Знайдено 1064 позиції',{exact:true}).waitFor();
       assert.equal(await page.getByRole('button',{name:'Список',exact:true}).getAttribute('aria-pressed'),'true');
       await page.getByRole('button',{name:'Сортування'}).click();
       assert.equal(await dialog.locator('select').count(),0);

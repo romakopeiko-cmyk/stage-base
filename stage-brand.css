@@ -695,3 +695,81 @@ html.stage-brand {
 .catalog-kinds svg {width:13px;height:13px;flex:none}
 .stage-brand .catalog-kinds button[aria-pressed="true"] {border-color:var(--stage-yellow);color:#111000;background:var(--stage-yellow)}
 .show-file-section:focus-visible {outline:2px solid var(--stage-yellow);outline-offset:3px}
+
+/* Shared compact controls, navigation and catalog cards. */
+html.stage-brand {
+  --stage-stroke: 1px;
+  --stage-control-height: 34px;
+  --stage-icon-hit: 42px;
+  --stage-radius-pill: 999px;
+  --stage-card-space: 8px;
+  --stage-gap-tight: 6px;
+  --stage-nav-item: 49px;
+  --stage-nav-padding: 6px;
+  --stage-caption-size: 11px;
+}
+.stage-brand :is(.stage-app-header button,.stage-icon-button) {
+  inline-size:var(--stage-icon-hit);block-size:var(--stage-icon-hit);flex:none;
+}
+.stage-brand body > nav button {height:var(--stage-nav-item)}
+.stage-brand body > nav {padding-block:var(--stage-nav-padding) calc(var(--stage-nav-padding) + var(--stage-safe-bottom))}
+.stage-brand body > main {
+  padding-bottom:calc(var(--stage-nav-item) + 2 * var(--stage-nav-padding) + 20px + var(--stage-safe-bottom));
+}
+.stage-brand body[data-page="login"] > main {padding:0}
+.stage-brand :is(.stage-control,.catalog-quick-group,.catalog-kinds button,.team-tabs button,.location-filters button) {
+  border-width:var(--stage-stroke);
+  border-radius:var(--stage-radius-pill);
+  min-height:var(--stage-control-height);
+}
+.stage-brand .catalog-filter-bar {align-items:start;gap:var(--stage-gap-tight);margin:7px 0}
+.stage-brand .catalog-quick {flex-wrap:wrap;overflow:visible;gap:var(--stage-gap-tight);padding:0}
+.stage-brand .catalog-quick-group {max-width:100%;flex:0 1 auto}
+.catalog-quick-group [data-quick-filter] {max-width:100%}
+.catalog-quick-value {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.stage-brand .catalog-quick-group [data-clear-filter] {min-width:29px;padding-inline:5px;border-color:var(--stage-line)}
+.stage-brand .catalog-result-bar {flex-wrap:wrap;gap:var(--stage-gap-tight);margin:6px 0 9px}
+.stage-brand #livecount {padding:0;background:transparent;color:var(--stage-muted);font-size:var(--stage-caption-size)}
+.stage-brand .catalog-grid-card .catalog-item {
+  display:grid;grid-template-rows:auto 1fr;overflow:hidden;
+  border-width:var(--stage-stroke);border-radius:var(--stage-radius);
+}
+.stage-brand .catalog-grid-card .catalog-item-info {
+  display:grid;grid-template-rows:2.5em 1.3em 1.3em;
+  gap:3px;padding:var(--stage-card-space);line-height:1.25;align-items:start;
+}
+.stage-brand .catalog-grid-title {font-size:1em;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}
+.catalog-grid-category,.catalog-identifier,.catalog-grid-meta small > span {
+  display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.catalog-grid-category {min-height:1lh}
+.stage-brand .catalog-grid-meta {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:5px}
+.stage-brand .catalog-grid-meta small {font-size:var(--stage-caption-size);line-height:1.25}
+.stage-brand .catalog-grid-meta svg {flex:none}
+.stage-brand .catalog-grid-photo > .catalog-condition {
+  max-width:calc(100% - 42px);font-size:9px;line-height:1.2;padding:3px 5px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.stage-brand .catalog-grid-photo .catalog-thumb {background:var(--stage-raised)}
+.stage-brand .catalog-thumb-empty {display:grid;place-items:center;color:var(--stage-muted);opacity:.65}
+.stage-brand .catalog-thumb-empty svg {width:22px;height:22px}
+.stage-brand .catalog-favorite {width:32px;height:32px}
+.stage-brand .asset-list .catalog-identifier {max-width:100%}
+.stage-brand #catalog-sort {
+  flex:0 1 auto;min-width:0;max-width:35%;min-height:var(--stage-control-height);margin:0;
+  padding:0 7px;border:var(--stage-stroke) solid var(--stage-line);background:transparent;
+}
+.stage-brand #catalog-sort span:first-of-type {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.stage-brand .catalog-kinds {gap:4px}
+.stage-brand .catalog-kinds button {padding-inline:6px;min-height:30px}
+.stage-brand .catalog-grid-card .catalog-item-info {grid-template-rows:2.3em 1.2em 1.2em;line-height:1.15;padding:7px}
+.stage-brand .catalog-grid-title {line-height:1.15}
+@media(max-width:430px){
+ .stage-brand .catalog-kinds button{font-size:10px;gap:3px}
+ .stage-brand .catalog-kinds svg{width:12px;height:12px}
+ .stage-brand .catalog-quick-group button{padding-inline:6px}
+}
+.stage-brand .catalog-result-bar #catalog-filters {margin-inline-start:auto;flex:none;height:32px;width:34px}
+.stage-brand .catalog-grid-photo .catalog-stock-badge {display:flex;align-items:center;gap:3px}
+.catalog-stock-badge svg {width:12px;height:12px;flex:none}
+.catalog-stock-badge span {min-width:0;overflow:hidden;text-overflow:ellipsis}
