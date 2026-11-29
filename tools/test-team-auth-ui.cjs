@@ -109,7 +109,7 @@ async function test() {
       await page.getByRole('button',{name:'Працівники',exact:true}).click();
       await page.getByLabel('Дії працівника').first().click();
       await page.getByRole('button',{name:'Права доступу'}).click();
-      assert.match(await dialog.locator('.team-summary').textContent(),/Дозволи 1 · Шоу усі доступні · Склади усі доступні/);
+      assert.match(await dialog.locator('.team-summary').textContent(),/Дозволи 1 · Шоу 1 · Склади 1/);
       await dialog.getByRole('button',{name:'Скасувати'}).click();
       assert.deepEqual(errors,[]);
       await page.close();

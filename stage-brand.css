@@ -385,13 +385,7 @@ html.stage-brand {
 .stage-brand .loginform .auth-link {font-size:12px;color:var(--stage-yellow)}
 .team-member-copy {display:flex;gap:8px;align-items:center;min-width:0}
 .team-member-copy > div {min-width:0;overflow-wrap:anywhere}
-.team-member-menu summary {display:grid;cursor:pointer;place-items:center;width:36px;height:36px}
-.team-member-menu summary svg {width:19px;height:19px}
-.team-member-menu .team-actions {display:grid;gap:3px}
-.stage-brand #team-add {border:1px dashed #645b27;color:var(--stage-yellow);background:transparent}
-.stage-brand #team-members .team-entry {display:flex;justify-content:space-between;gap:8px;align-items:start;padding:9px}
 .stage-brand #team-members .team-entry p {margin:2px 0;font-size:12px}
-.stage-brand #team-members .team-entry:has(.team-member-menu[open]) {flex-wrap:wrap}
 .stage-brand .stage-scan-guide {border:0;border-radius:0;background:
  linear-gradient(var(--stage-yellow),var(--stage-yellow)) left top/25px 3px,
  linear-gradient(var(--stage-yellow),var(--stage-yellow)) left top/3px 25px,

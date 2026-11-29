@@ -1,0 +1,287 @@
+'use strict';
+
+const assert=require('node:assert/strict');
+const {createHmac,randomUUID}=require('node:crypto');
+const {execFileSync}=require('node:child_process');
+const {mkdirSync}=require('node:fs');
+const {chromium}=require('playwright-core');
+const base=new URL(process.env.STAGE_TEST_URL||'http://127.0.0.1:19180/');
+assert(['127.0.0.1','localhost'].includes(base.hostname),'Use a disposable local service');
+assert(['127.0.0.1','localhost'].includes(process.env.PGHOST),'Specify a loopback-only PostgreSQL host');
+assert.match(process.env.PGDATABASE||'',/^stage_/, 'Specify a disposable local stage_ database');
+const key=process.env.STAGE_LOCAL_AUTH_KEY;
+assert(key?.startsWith('local-synthetic-'),'Use a synthetic Auth secret');
+const tag=randomUUID();
+const email=`worker-${tag}@example.invalid`, leaderEmail=`lead-${tag}@example.invalid`;
+const newEmail=`changed-${tag}@example.invalid`;
+const password='Synthetic-login-11-'+tag;
+const changePassword='Synthetic-changed-11-'+tag;
+const json=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
+const unsigned=json({alg:'HS256',typ:'JWT'})+'.'+json({role:'service_role',exp:Math.floor(Date.now()/1000)+3600});
+const service=unsigned+'.'+createHmac('sha256',key).update(unsigned).digest('base64url');
+const psql=sql=>execFileSync(process.env.STAGE_LOCAL_PSQL||'psql',['-XAtq','-v','ON_ERROR_STOP=1','-c',sql],{encoding:'utf8'}).trim();
+const timer=(ms)=>new Promise(resolve=>setTimeout(resolve,ms));
+async function request(path,body,token=service,method='POST'){
+  const response=await fetch(new URL(path,base),{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert(response.ok,`${method} ${path} ${response.status} ${await response.clone().text()}`);
+  return response.status===204?null:response.json();
+}
+async function emailLink(recipient,heading,start=0){
+  for(let tries=0;tries<60;tries++){
+    const mails=await (await fetch(new URL('__synthetic_mail',base))).json();
+    for (let i=mails.length-1;i>=start;i--){
+      const message=mails[i];
+      if(!message.to.includes(recipient)) continue;
+      const body=message.raw.replace(/=\r?\n/g,'').replace(/=([0-9a-f]{2})/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16)));
+      const text=Buffer.from(body,'latin1').toString('utf8');
+      if(!text.includes(heading)) continue;
+      const url=text.match(/href="([^"]*\/auth\/v1\/verify[^"]*)"/)?.[1].replace(/&amp;|&#38;/g,'&');
+      assert(url,'Branded message had no usable verification link');
+      assert.equal(new URL(url).origin,base.origin);
+      return {url,index:i};
+    }
+    await timer(250);
+  }
+  throw Error('No matching delivery to the local SMTP receiver');
+}
+async function login(page,email,password){
+  await page.goto(base.href);
+  await page.locator('.loginform [name=email]').fill(email);
+  await page.locator('.loginform [name=password]').fill(password);
+  await page.getByRole('button',{name:'Увійти',exact:true}).click();
+  await page.waitForFunction(()=>Boolean(me) && document.body.dataset.page==='tasks');
+}
+async function run(){
+  const leader=await request('auth/v1/admin/users',{email:leaderEmail,password,email_confirm:true});
+  const show=randomUUID(),warehouse=randomUUID();
+  psql(`insert into public.profiles(id,full_name,job_title,role_id,is_admin,is_active)
+    select '${leader.id}','Ірина Демонстраційна','Креативна продюсерка',id,true,true from public.roles where code='creative_producer';
+    insert into public.permissions(code,name,module) values ('team.invite','Invite','team'),('team.permissions','Permissions','team'),('assets.view','Перегляд каталогу','assets'),('assets.edit','Редагування майна','assets') on conflict do nothing;
+    insert into public.role_permissions(role_id,permission_id)
+    select r.id,p.id from public.roles r,public.permissions p where r.code='creative_producer' on conflict do nothing;
+    insert into public.shows(id,name) values ('${show}','Тестове шоу ${tag.slice(0,6)}');
+    insert into public.warehouses(id,name) values ('${warehouse}','Тестовий склад ${tag.slice(0,6)}');`);
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+  const screenshotDir=process.env.STAGE_PROFILE_SCREENSHOTS;
+  if(screenshotDir) mkdirSync(screenshotDir,{recursive:true});
+  const takeShot=async(page,name)=>{if(screenshotDir) await page.screenshot({path:`${screenshotDir}/${name}.jpg`,type:'jpeg',quality:90});};
+  try{
+    const admin=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    const member=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    const errors=[];
+    admin.on('pageerror',error=>errors.push(error.message));member.on('pageerror',error=>errors.push(error.message));
+    await login(admin,leaderEmail,password);
+    await admin.getByRole('button',{name:'Профіль',exact:true}).click();
+    await admin.getByRole('button',{name:'Команда',exact:true}).waitFor();
+    await takeShot(admin,'01-profile');
+    await admin.getByRole('button',{name:'Команда',exact:true}).click();
+    await admin.getByRole('button',{name:'Запросити працівника'}).click();
+    const dlg=admin.locator('dialog');
+    await takeShot(admin,'02-invite');
+    await dlg.locator('[name=name]').fill('Синтетичний працівник зі складним прізвищем');
+    await dlg.locator('[name=email]').fill(email);
+    await dlg.locator('[name=job]').fill('Реквізитор · перевірка доступу');
+    await dlg.getByText('Каталог і файли').click();
+    await dlg.locator('[value="assets.view"]').check();
+    await dlg.getByText('Доступ до шоу').click();
+    await dlg.locator(`[value="${show}"]`).check();
+    await dlg.getByText('Доступ до складів').click();
+    await dlg.locator(`[value="${warehouse}"]`).check();
+    await dlg.getByRole('button',{name:'Надіслати запрошення'}).click();
+    await dlg.waitFor({state:'hidden'});
+    const invite=await emailLink(email,'Вас запрошено до команди Stage Base');
+    await member.goto(invite.url);
+    await member.getByRole('heading',{name:'Створіть пароль'}).waitFor();
+    await member.locator('[name=password]').fill(password);
+    await member.locator('[name=confirm]').fill(password);
+    await member.getByRole('button',{name:'Зберегти пароль'}).click();
+    await member.waitForFunction(()=>Boolean(me));
+    const worker=await member.evaluate(()=>me.id);
+    const memberToken=await member.evaluate(async()=> (await db.auth.getSession()).data.session.access_token);
+    assert.equal(await request('rest/v1/rpc/has_permission',{permission_code:'assets.edit'},memberToken),false);
+    assert.equal(await request('rest/v1/rpc/has_permission',{permission_code:'assets.view'},memberToken),true);
+
+    await admin.getByRole('button',{name:'Працівники',exact:true}).click();
+    await admin.getByRole('searchbox',{name:'Пошук працівника'}).fill(email);
+    const row=admin.locator('#team-members .team-entry:not([hidden])').filter({hasText:/Синтетичний працівник|Працівник після перевірки/});
+    const menu=row.getByRole('button',{name:'Дії працівника'});
+    await takeShot(admin,'03-team');
+    const before=await row.boundingBox();
+    await menu.click();
+    await takeShot(admin,'04-actions');
+    assert.equal((await row.boundingBox()).height,before.height);
+    await dlg.getByRole('button',{name:'Права доступу'}).click();
+    await dlg.getByText('Каталог і файли').click();
+    await dlg.locator('[value="assets.edit"]').check();
+    await takeShot(admin,'05-permissions');
+    let submissions=0;
+    const accessRoute='**/rest/v1/rpc/stage_v3_save_member_access';
+    await admin.route(accessRoute,async route=>{
+      submissions++;
+      await timer(500);
+      await route.continue();
+    });
+    const save=dlg.getByRole('button',{name:'Зберегти',exact:true});
+    await save.click();
+    assert.equal(await save.isDisabled(),true);
+    await save.evaluate(button=>button.click());
+    await dlg.waitFor({state:'hidden'});
+    assert.equal(submissions,1);
+    await admin.unroute(accessRoute);
+    assert.equal(await request('rest/v1/rpc/has_permission',{permission_code:'assets.edit'},memberToken),true);
+    await member.waitForFunction(()=>me?.catalogPermissions?.['assets.edit']===true,{},{timeout:30000});
+    await member.reload();
+    await member.waitForFunction(()=>me?.catalogPermissions?.['assets.edit']===true);
+    assert.equal(psql(`select job_title from public.profiles where id='${worker}'`),'Реквізитор · перевірка доступу');
+    await menu.click();
+    await dlg.getByRole('button',{name:'Деактивувати',exact:true}).click();
+    await dlg.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await dlg.waitFor({state:'hidden'});
+    assert.equal(await request('rest/v1/rpc/has_permission',{permission_code:'assets.view'},memberToken),false);
+    await member.getByRole('heading',{name:'Увійти в акаунт'}).waitFor({timeout:30000});
+    await menu.click();
+    await dlg.getByRole('button',{name:'Активувати',exact:true}).click();
+    await dlg.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await dlg.waitFor({state:'hidden'});
+
+    await login(member,email,password);
+    await member.getByRole('button',{name:'Профіль',exact:true}).click();
+    assert.equal(await member.getByRole('button',{name:'Команда',exact:true}).count(),0);
+    await member.getByRole('button',{name:'Змінити електронну пошту'}).click();
+    await takeShot(member,'06-email');
+    await member.locator('dialog [name=email]').fill(newEmail);
+    await member.getByRole('button',{name:'Надіслати підтвердження'}).click();
+    await member.locator('dialog').waitFor({state:'hidden'});
+    const confirmOld=await emailLink(email,'Підтвердити зміну адреси',invite.index+1);
+    const confirmNew=await emailLink(newEmail,'Підтвердити зміну адреси',invite.index+1);
+    await member.goto(confirmOld.url);
+    await member.goto(confirmNew.url);
+    await member.waitForFunction(expected=>me?.email===expected,newEmail);
+    await member.getByRole('button',{name:'Вийти з акаунта'}).click();
+    await member.getByRole('button',{name:'Забули пароль?'}).click();
+    await member.locator('.loginform [name=email]').fill(newEmail);
+    await member.getByRole('button',{name:'Надіслати посилання'}).click();
+    const reset=await emailLink(newEmail,'Встановити новий пароль',Math.max(confirmOld.index,confirmNew.index)+1);
+    await member.goto(reset.url);
+    await member.getByRole('heading',{name:'Новий пароль',exact:true}).waitFor();
+    await member.locator('[name=password]').fill(changePassword);
+    await member.locator('[name=confirm]').fill(changePassword);
+    await member.getByRole('button',{name:'Зберегти пароль'}).click();
+    await member.waitForFunction(()=>Boolean(me));
+    await member.getByRole('button',{name:'Профіль',exact:true}).click();
+    await member.getByRole('button',{name:'Вийти з акаунта'}).click();
+    await login(member,newEmail,changePassword);
+    await member.getByRole('button',{name:'Профіль',exact:true}).click();
+    const ownForm=member.locator('dialog');
+    await member.getByRole('button',{name:'Редагувати профіль'}).click();
+    await ownForm.locator('[name=name]').fill('Незбережене ім’я');
+    member.once('dialog',native=>native.accept());
+    await ownForm.getByRole('button',{name:'Скасувати'}).click();
+    await ownForm.waitFor({state:'hidden'});
+    assert.notEqual(psql(`select full_name from public.profiles where id='${worker}'`),'Незбережене ім’я');
+    await member.getByRole('button',{name:'Редагувати профіль'}).click({timeout:6000}).catch(async error=>{
+      console.error(await member.evaluate(()=>({stage:page,visibleDialog:modal.open,headings:[...document.querySelectorAll('h1,h2')].map(item=>item.textContent)})));
+      throw error;
+    });
+    await ownForm.locator('[name=name]').fill('Синтетичний працівник · зміна власного імені');
+    await ownForm.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await ownForm.waitFor({state:'hidden'});
+    assert.equal(psql(`select full_name from public.profiles where id='${worker}'`),'Синтетичний працівник · зміна власного імені');
+    await member.getByRole('button',{name:'Змінити пароль',exact:true}).click();
+    await ownForm.locator('[name=password]').fill(password);
+    await ownForm.locator('[name=confirm]').fill(password);
+    await ownForm.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await ownForm.waitFor({state:'hidden'});
+    await member.getByRole('button',{name:'Вийти з акаунта'}).click();
+    await login(member,newEmail,password);
+    const notification=randomUUID();
+    psql(`insert into public.notifications(id,recipient_id,notification_type,title,message)
+      values ('${notification}','${worker}','profile_test','Тестове сповіщення QA','Перевірка позначки прочитання')`);
+    await member.getByRole('button',{name:'Профіль',exact:true}).click();
+    await member.getByRole('button',{name:'Сповіщення',exact:true}).last().click();
+    const notice=member.locator('.inbox-entry').filter({hasText:'Тестове сповіщення QA'});
+    await notice.getByRole('button',{name:'Позначити прочитаним'}).click();
+    await notice.getByRole('button',{name:'Позначити прочитаним'}).waitFor({state:'hidden'});
+    assert.equal(psql(`select is_read from public.notifications where id='${notification}'`),'t');
+    await member.goBack();
+    await member.getByRole('heading',{name:'Профіль',exact:true}).waitFor();
+
+    await admin.getByRole('button',{name:/^Запрошення/}).click();
+    await admin.getByRole('button',{name:'Працівники',exact:true}).click();
+    await admin.getByRole('searchbox',{name:'Пошук працівника'}).fill(newEmail);
+    for(const screen of [[320,680],[412,915],[834,1112],[1440,900]]){
+      await admin.setViewportSize({width:screen[0],height:screen[1]});
+      const add=admin.getByRole('button',{name:'Запросити працівника'});
+      const bounds=await add.boundingBox();
+      assert(bounds.x>=0 && bounds.x+bounds.width<=screen[0]+1);
+      assert.equal(await admin.evaluate(()=>document.documentElement.scrollWidth),screen[0]);
+      await menu.click();
+      const card=await dlg.boundingBox();
+      assert(card.x>=0 && card.x+card.width<=screen[0]+1);
+      await dlg.getByRole('button',{name:'Закрити панель'}).click();
+    }
+    await menu.click();
+    await dlg.getByRole('button',{name:'Переглянути профіль',exact:true}).click();
+    await dlg.getByText(newEmail,{exact:true}).waitFor();
+    await dlg.getByRole('button',{name:'Закрити',exact:true}).click();
+    await menu.click();
+    await dlg.getByRole('button',{name:'Редагувати',exact:true}).click();
+    await dlg.locator('[name=name]').fill('Працівник після перевірки');
+    await dlg.locator('[name=phone]').fill('+380501234567');
+    await dlg.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await dlg.waitFor({state:'hidden'});
+    assert.equal(psql(`select full_name||':'||contact_phone from public.profiles where id='${worker}'`),'Працівник після перевірки:+380501234567');
+
+    await menu.click();
+    await dlg.getByRole('button',{name:'Надати адміністративний доступ'}).click();
+    await dlg.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await dlg.waitFor({state:'hidden'});
+    assert.equal(psql(`select is_admin from public.profiles where id='${worker}'`),'t');
+    await menu.click();
+    await dlg.getByRole('button',{name:'Відкликати адміністративний доступ'}).click();
+    await dlg.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await dlg.waitFor({state:'hidden'});
+    assert.equal(psql(`select is_admin from public.profiles where id='${worker}'`),'f');
+
+    await menu.click();
+    await dlg.getByRole('button',{name:'Прибрати з команди',exact:true}).click();
+    await dlg.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await dlg.waitFor({state:'hidden'});
+    assert.equal(psql(`select count(*) from public.profiles where id='${worker}' and team_removed_at is not null`),'1');
+    assert.equal(psql(`select count(*) from auth.users where id='${worker}'`),'1');
+    const unaccepted=`unaccepted-${tag}@example.invalid`;
+    await admin.getByRole('button',{name:'Запросити працівника'}).click();
+    await dlg.locator('[name=name]').fill('Працівник із відкликаним запрошенням');
+    await dlg.locator('[name=email]').fill(unaccepted);
+    await dlg.getByLabel('Повний доступ',{exact:true}).check();
+    await dlg.getByRole('button',{name:'Надіслати запрошення'}).click();
+    await dlg.waitFor({state:'hidden'});
+    const original=await emailLink(unaccepted,'Вас запрошено до команди Stage Base');
+    const invitedRow=admin.locator('#team-invite-rows article').filter({hasText:unaccepted});
+    await admin.getByRole('searchbox',{name:'Пошук запрошення'}).fill(unaccepted);
+    await invitedRow.getByRole('button',{name:'Дії запрошення'}).click();
+    await dlg.getByRole('button',{name:'Надіслати повторно'}).click();
+    await dlg.getByRole('button',{name:'Надіслати повторно'}).click();
+    await dlg.waitFor({state:'hidden'});
+    const resent=await emailLink(unaccepted,'Вас запрошено до команди Stage Base',original.index+1);
+    await invitedRow.getByRole('button',{name:'Дії запрошення'}).click();
+    await dlg.getByRole('button',{name:'Відкликати',exact:true}).click();
+    await dlg.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await dlg.waitFor({state:'hidden'});
+    await invitedRow.getByText('Відкликано',{exact:false}).waitFor();
+    await invitedRow.getByRole('button',{name:'Дії запрошення'}).click();
+    await dlg.getByRole('button',{name:'Прибрати зі списку'}).click();
+    await dlg.getByRole('button',{name:'Зберегти',exact:true}).click();
+    await dlg.waitFor({state:'hidden'});
+    await invitedRow.waitFor({state:'hidden'});
+    await admin.getByLabel('Архів запрошень').check();
+    await invitedRow.waitFor({state:'visible'});
+    const revoked=await browser.newPage();
+    await revoked.goto(resent.url);
+    await revoked.getByRole('heading',{name:'Посилання недійсне'}).waitFor();
+    assert.equal(psql(`select (archived_at is not null)::int from public.user_invitations where email='${unaccepted}'`),'1');
+    assert.deepEqual(errors,[]);
+    console.log('PASS real Chromium + GoTrue + PostgreSQL/PostgREST + SMTP: invitation, scopes, password, permissions in an existing session, deactivation/reactivation, email confirmation and recovery.');
+  }finally{await browser.close();}
+}
+run().catch(error=>{console.error(error);process.exitCode=1;});
