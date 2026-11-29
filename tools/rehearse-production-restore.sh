@@ -133,6 +133,7 @@ do $$ begin
   if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
       where n.nspname='public' and c.relkind in ('r','p') and not c.relrowsecurity)
     or has_function_privilege('anon','public.stage_catalog_stock_now(uuid[])','execute')
+    or has_column_privilege('authenticated','public.assets','physical_show_id','select')
     or has_function_privilege('anon','public.stage_save_show_phases(uuid,integer,jsonb)','execute')
     or has_function_privilege('anon','public.stage_register_show_file(uuid,text,text,text,bigint)','execute')
     or not exists(select 1 from storage.buckets where id='stage-show-files' and not public) then

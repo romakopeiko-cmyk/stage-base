@@ -54,7 +54,7 @@ $$;
 -- Availability is a current, non-reserving snapshot. Return only stock aggregates
 -- for visible records, without exposing bookings, responsible staff or projects.
 create function stage_operations.catalog_stock_now(p_assets uuid[])
-returns table(asset_id uuid,state text,free_quantity numeric)
+returns table(asset_id uuid,state text,free_quantity numeric,visible_physical_show_id uuid)
 language plpgsql stable security definer set search_path=''
 as $$
 begin
@@ -62,7 +62,7 @@ begin
   if coalesce(cardinality(p_assets),0)>250 then raise invalid_parameter_value; end if;
   return query
   with visible as materialized (
-    select a.id,a.condition,a.quantity,a.location_type,
+    select a.id,a.condition,a.quantity,a.location_type,a.physical_show_id,
       coalesce(w.is_active,false) as active_warehouse
     from public.assets a left join public.warehouses w on w.id=a.warehouse_id
     where a.id=any(p_assets) and not a.is_archived
@@ -85,7 +85,10 @@ begin
     when a.condition not in ('excellent','good','fair') or a.location_type<>'warehouse' or not a.active_warehouse then 'unavailable'
     when a.free<=0 then 'unavailable' when a.free<a.quantity then 'limited' else 'available' end,
     case when a.condition in ('excellent','good','fair') and a.location_type='warehouse' and a.active_warehouse
-      then a.free else 0::numeric end
+      then a.free else 0::numeric end,
+    case when a.location_type='project' and a.physical_show_id is not null
+      and public.has_permission('shows.view') and public.has_show_access(a.physical_show_id)
+      then a.physical_show_id end
   from balances a;
 end;
 $$;
@@ -97,7 +100,8 @@ create function public.stage_set_catalog_favorite(p_item text,p_favorite boolean
 returns void language sql security invoker set search_path=''
 as $$ select stage_operations.set_catalog_favorite(p_item,p_favorite) $$;
 create function public.stage_catalog_stock_now(p_assets uuid[])
-returns table(asset_id uuid,state text,free_quantity numeric) language sql stable security invoker set search_path=''
+returns table(asset_id uuid,state text,free_quantity numeric,visible_physical_show_id uuid)
+language sql stable security invoker set search_path=''
 as $$ select * from stage_operations.catalog_stock_now(p_assets) $$;
 
 revoke execute on function stage_operations.catalog_favorite_visible(text),
@@ -106,5 +110,7 @@ revoke execute on function stage_operations.catalog_favorite_visible(text),
   from public,anon,authenticated;
 grant execute on function stage_operations.catalog_favorite_keys(),stage_operations.set_catalog_favorite(text,boolean),stage_operations.catalog_stock_now(uuid[]),
   public.stage_catalog_favorites(),public.stage_set_catalog_favorite(text,boolean),public.stage_catalog_stock_now(uuid[]) to authenticated;
+
+revoke select(physical_show_id) on public.assets from public,anon,authenticated;
 
 commit;

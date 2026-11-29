@@ -288,7 +288,7 @@ async function loadLive(){
  }));
  importedCatalog=[];
  catalogPhotoUrls.clear();
- records=[];for(let i=0;;i+=500){const rows=await take(db.from('assets').select('id,inventory_number,qr_code,name,description,category_id,show_id,warehouse_id,condition,location_type,physical_show_id,tracking_type,quantity,unit,color,material,width_cm,height_cm,depth_cm,weight_kg,tags,notes,storage_address,disassembled_dimensions,completeness,created_at,updated_at,is_marketing_asset,is_archived,inspection_due_at').eq('is_archived',false).order('id').range(i,i+499));records.push(...rows);if(rows.length<500)break}
+ records=[];for(let i=0;;i+=500){const rows=await take(db.from('assets').select('id,inventory_number,qr_code,name,description,category_id,show_id,warehouse_id,condition,location_type,tracking_type,quantity,unit,color,material,width_cm,height_cm,depth_cm,weight_kg,tags,notes,storage_address,disassembled_dimensions,completeness,created_at,updated_at,is_marketing_asset,is_archived,inspection_due_at').eq('is_archived',false).order('id').range(i,i+499));records.push(...rows);if(rows.length<500)break}
 }
 function toggleLoginPassword(button){
  const input=button.parentElement.querySelector('input');

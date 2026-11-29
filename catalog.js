@@ -56,8 +56,10 @@ function confirmedLocation(a) {
   if (a.import_id) return 'Місце потребує уточнення';
   if (a.storage_address) return a.storage_address;
   if (a.location_type==='warehouse') return a.warehouse_id ? nameOf('warehouses',a.warehouse_id) : 'Місце потребує уточнення';
-  if (a.location_type==='project') return a.physical_show_id&&nameOf('shows',a.physical_show_id)!=='—'
-    ?nameOf('shows',a.physical_show_id):'На проєкті';
+  if (a.location_type==='project') {
+    const show=catalogStock.get(a.id)?.visible_physical_show_id;
+    return show&&nameOf('shows',show)!=='—'?nameOf('shows',show):'На проєкті';
+  }
   return ({in_transit:'У дорозі',contractor:'У підрядника',workshop:'У майстерні',
     repair:'У ремонті',temporary_storage:'На тимчасовому зберіганні'})[a.location_type] ?? 'Місце потребує уточнення';
 }
