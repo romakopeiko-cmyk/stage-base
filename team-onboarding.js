@@ -150,11 +150,10 @@ async function renderTeamOnboarding() {
       addTeamAction(actions,'Редагувати',()=>editTeamPerson(member));
       addTeamAction(actions,'Права доступу',()=>editCatalogMember(member,data));
       addTeamAction(actions,member.active?'Деактивувати':'Активувати',()=>changeTeamMemberState(member,member.active?'inactive':'active'));
-      if(data.permanent_deletion) addTeamAction(actions,'Остаточно видалити',()=>deleteTeamPerson(member));
+      addTeamAction(actions,'Прибрати з команди',()=>changeTeamMemberState(member,'removed'));
     }
     if(member.editable && member.removed){
       addTeamAction(actions,'Відновити',()=>changeTeamMemberState(member,'active'));
-      if(data.permanent_deletion) addTeamAction(actions,'Остаточно видалити',()=>deleteTeamPerson(member));
     }
     if(member.editable && member.id!==me.id && me.catalogPermissions?.['team.manage']){
       const recipients=members.filter(row=>row.editable && row.active && !row.removed && row.id!==member.id);
@@ -210,7 +209,7 @@ async function renderTeamOnboarding() {
         addTeamAction(actions,'Надіслати повторно',()=>retryTeamInvitation(record));
         addTeamAction(actions,'Відкликати',()=>archiveTeamInvitation(record,false));
       }
-      if(!record.archived_at) addTeamAction(actions,'Видалити',()=>archiveTeamInvitation(record,true));
+      if(!record.archived_at) addTeamAction(actions,'Прибрати зі списку',()=>archiveTeamInvitation(record,true));
       invitationList.append(card);
     }
     app.querySelector('#team-invites-empty').textContent=invitationList.children.length?'':'Запрошень не знайдено.';
@@ -329,11 +328,10 @@ function editCatalogMember(member,data) {
 }
 
 function archiveTeamInvitation(record,hide) {
-  form(hide?'Остаточно видалити запрошення':'Відкликати запрошення',
+  form(hide?'Прибрати запрошення зі списку':'Відкликати запрошення',
     `<p>${esc(record.email)}</p>${record.status==='pending'?'<p>Працівник втратить можливість зареєструватися за цим посиланням.</p>':''}`,async()=>{
       try{
-        await take(hide?db.rpc('stage_v3_delete_invitation',{p_invitation:record.id})
-          :db.rpc('stage_v2_archive_invitation',{p_id:record.id,p_hide:false}));
+        await take(db.rpc('stage_v2_archive_invitation',{p_id:record.id,p_hide:hide}));
         return true;
       }
       catch(error){fail(error);return false;}
@@ -389,24 +387,4 @@ function viewTeamPerson(person){
     <dt>Телефон</dt><dd>${esc(person.phone||'Не вказано')}</dd></dl><button class="full" type="button" data-close>Закрити</button>`;
   modal.querySelector('[data-close]').onclick=()=>modal.close();
   modal.showModal();
-}
-
-async function deleteTeamPerson(person){
-  try{
-    const blockers=await take(db.rpc('stage_v3_member_dependencies',{p_member:person.id}));
-    if(page!=='team-onboarding'||modal.open) return;
-    if(Object.keys(blockers).length){
-      const tasks=blockers['stage_tasks.owner_id'];
-      const assets=blockers['assets.responsible_id'];
-      const message=[tasks?'Завдання: '+tasks:'',assets?'Майно під відповідальністю: '+assets:''].filter(Boolean).join(' · ');
-      form('Є робочі зв’язки',`<p>${esc(person.name)}</p><p>${esc(message)}</p><p>Передайте активні завдання через меню працівника та відповідальність за майно через складський процес. Записи історії збережено.</p>`,async()=>true);
-      modal.querySelector('[type=submit]').textContent='Гаразд';
-      return;
-    }
-    form('Остаточне видалення',`<p>${esc(person.name)}</p><p>Обліковий запис, профіль і дозволи буде видалено. Дію неможливо скасувати.</p>`,async()=>{
-      try{await take(db.rpc('stage_v3_delete_member',{p_member:person.id}));toast('Працівника видалено.');return true;}
-      catch(e){fail(e);return false;}
-    });
-    modal.querySelector('[type=submit]').textContent='Остаточно видалити';
-  }catch(error){fail(error);}
 }

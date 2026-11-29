@@ -259,7 +259,7 @@ function renderStageHeader(){
   back.onclick=()=>go(route);
  }
  const search=document.querySelector('#stage-search');
- search.hidden=!['catalog','tasks','shows','team-onboarding'].includes(page);
+ search.hidden=!['catalog','tasks','shows'].includes(page);
  search.onclick=()=>{
   const input=app.querySelector('input[type=search]');
   if(!input) return;
