@@ -5,9 +5,18 @@ umask 077
 container=${STAGE_RESTORE_CONTAINER:-stage-restore-test}
 expected=${STAGE_EXPECTED_IMPORT_COUNT:-1063}
 restore_role=${STAGE_RESTORE_DB_ROLE:-supabase_admin}
+candidate=${STAGE_REHEARSE_RELEASE:-}
 source=${1:-}
 if [[ $# != 1 || "$source" != '-' && ! -r "$source" || ! "$expected" =~ ^[0-9]+$ ]]; then
   printf 'Usage: %s decrypted-pg_dump-file (or - to read decrypted bytes from stdin)\n' "$0" >&2
+  exit 2
+fi
+if [[ -n "$candidate" && "$candidate" != 2.2.7 ]]; then
+  printf 'Supported candidate for this repository: STAGE_REHEARSE_RELEASE=2.2.7\n' >&2
+  exit 2
+fi
+if [[ -n "$candidate" && "${STAGE_REHEARSE_CANDIDATE:-0}" == 1 ]]; then
+  printf 'Select one candidate rehearsal.\n' >&2
   exit 2
 fi
 if [[ "$(docker inspect --type container --format '{{.State.Running}}:{{.HostConfig.NetworkMode}}' "$container")" != 'true:none' ]]; then
@@ -28,7 +37,7 @@ if [[ "$("${psql[@]}" -d postgres -Atqc "select inet_server_addr() is null and c
 fi
 
 scratch=$("${runner[@]}" mktemp -d /tmp/stage-restore.XXXXXXXX </dev/null)
-db=stage_restore_223_$(date -u +%s)_$RANDOM
+db=stage_restore_$(date -u +%s)_$RANDOM
 trap '"${runner[@]}" rm -rf -- "$scratch"' EXIT
 copy_archive() {
   "${runner[@]}" sh -c 'umask 077; cat > "$1/dump"' sh "$scratch"
@@ -81,6 +90,58 @@ select 'profiles='||count(*) from public.profiles;
 select 'public_policies='||count(*) from pg_policies where schemaname='public';
 SQL
 printf 'PASS: database recovery rehearsal. Managed event triggers and Storage object bytes require separate verification.\n'
+if [[ "$candidate" == 2.2.7 ]]; then
+  root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+  counts() {
+    "${psql[@]}" -d "$db" -Atq <<'SQL'
+select jsonb_build_object('imports',(select count(*) from stage_operations.import_items),
+  'assets',(select count(*) from public.assets),'auth',(select count(*) from auth.users),
+  'profiles',(select count(*) from public.profiles),'tasks',(select count(*) from public.stage_tasks),
+  'grants',(select count(*) from public.user_permissions),'shows',(select count(*) from public.shows),
+  'warehouses',(select count(*) from public.warehouses),'audit',(select count(*) from public.audit_log),
+  'files',(select count(*) from storage.objects));
+SQL
+  }
+  "${psql[@]}" -d "$db" -q <<'SQL'
+do $$ begin
+  if to_regprocedure('stage_operations.catalog_import_current(bigint)') is null
+    or to_regprocedure('public.stage_v1_save_catalog_member(uuid,text,boolean,text[],uuid[],uuid[])') is null
+    or to_regclass('public.stage_task_steps') is null
+    or to_regclass('stage_operations.stock_custody') is not null then
+    raise exception 'Expected a Production 2.2.6 snapshot before any PR #41 migrations'; end if;
+end $$;
+SQL
+  before=$(counts)
+  for migration in \
+    20261126021246_stock_custody.sql \
+    20261127110000_inventory_warehouse_workflow.sql \
+    20261127113000_repair_intake_workflow.sql \
+    20261127120000_repair_verified_completion.sql \
+    20261128204121_catalog_ai_quota.sql \
+    20261128212032_production_team_task_review.sql \
+    20261129012328_stage_task_asset_links.sql \
+    20261129013750_stage_location_management.sql \
+    20261129020424_stage_catalog_browse.sql \
+    20261129020738_stage_show_workspace.sql
+  do
+    "${psql[@]}" -d "$db" -q < "$root/supabase/migrations/$migration"
+    printf 'Applied to rehearsal database: %s\n' "$migration"
+  done
+  [[ "$before" == "$(counts)" ]] || { echo 'Candidate changed existing record counts.' >&2; exit 1; }
+  "${psql[@]}" -d "$db" -q <<'SQL'
+do $$ begin
+  if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relkind in ('r','p') and not c.relrowsecurity)
+    or has_function_privilege('anon','public.stage_catalog_stock_now(uuid[])','execute')
+    or has_function_privilege('anon','public.stage_save_show_phases(uuid,integer,jsonb)','execute')
+    or has_function_privilege('anon','public.stage_register_show_file(uuid,text,text,text,bigint)','execute')
+    or not exists(select 1 from storage.buckets where id='stage-show-files' and not public) then
+    raise exception 'Unexpected candidate row security, RPC grants or Storage configuration'; end if;
+end $$;
+SQL
+  printf '%s\n' "$before"
+  printf 'PASS: Stage Base 2.2.7 rehearsed against the recovered database.\n'
+fi
 if [[ "${STAGE_REHEARSE_CANDIDATE:-0}" == 1 ]]; then
   root=$(cd -- "$(dirname -- "$0")/.." && pwd)
   for migration in \

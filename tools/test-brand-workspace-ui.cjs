@@ -17,7 +17,7 @@ function fixture() {
     stage_tasks:[{id:41,owner_id:id,title:'Підготувати декорації',description:'Перевірити комплектність',priority:'high',status:'doing'}],
     assets:[{id:asset,name:'Тестова арка для завдання',inventory_number:'LINK-ASSET-1',tracking_type:'set',
       warehouse_id:store,show_id:show,location_type:'warehouse',is_archived:false,condition:'good',quantity:1,unit:'компл.'}],
-    stage_task_assets:[],
+    stage_task_assets:[],stage_show_phases:[],stage_show_files:[],
     stage_task_history:[{changes:{before:null},created_at:'2026-11-28T15:00:00Z'}],
     stage_task_steps:[{id:1,task_id:41,title:'Зібрати частини',is_done:false}],
     stage_task_comments:[],
@@ -49,6 +49,7 @@ function fixture() {
   }
   const rpcResults={
     has_permission:true,stage_list_reservations:{reservations:[]},stage_import_catalog_page:[],
+    stage_catalog_favorites:[],stage_catalog_stock_now:[],
     stage_list_stock:{can_transfer:true,approved:[],outstanding:[]},
     stage_warehouse_inventory:{can_create:true,sessions:[],items:[]},
     stage_list_repairs:{can_report:true,repairs:[]},stage_team_task_people:[{id:worker,name:'Виконавець'}],
@@ -73,6 +74,16 @@ function fixture() {
         rows.stage_tasks.push({id:42,title:options.p_title,owner_id:worker,assigned_by:id,
           show_id:show,priority:'medium',status:'review'});
         return {data:42};
+      }
+      if(name==='stage_save_show_phases'){
+        const show=rows.shows.find(row=>row.id===options.p_show);
+        rows.stage_show_phases=options.p_phases.map(phase=>({...phase,show_id:show.id}));
+        return {data:show.revision=(show.revision??0)+1};
+      }
+      if(name==='stage_register_show_file'){
+        rows.stage_show_files.push({show_id:options.p_show,name:options.p_name,
+          storage_path:options.p_path,bytes:options.p_bytes});
+        return {data:'fixture-file-id'};
       }
       if(name==='stage_decide_team_task'){
         rows.stage_tasks.find(task=>task.id===options.p_task).status='done';
@@ -180,6 +191,29 @@ async function test() {
       await page.getByRole('button',{name:'← Шоу'}).click();
       await page.locator('.catalog-location-card').filter({hasText:'Тестове шоу'}).click();
       await page.getByText('Опис шоу',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Редагувати графік'}).click();
+      const phases=page.getByRole('dialog');
+      await phases.locator('[name=setup_start]').fill('2027-01-19');
+      await phases.getByRole('button',{name:'Зберегти',exact:true}).click();
+      await phases.getByRole('alert').getByText(/Вкажіть обидві дати/).waitFor();
+      await phases.locator('[name=setup_end]').fill('2027-01-20');
+      await phases.getByRole('button',{name:'Зберегти',exact:true}).click();
+      await phases.waitFor({state:'hidden'});
+      await page.locator('.show-phase-line li[data-phase-state=planned]').filter({hasText:'Монтаж'}).waitFor();
+      const addShowFile=page.locator('#show-add-file');
+      const fileHeading=page.locator('[data-show-file-count]');
+      if(!await addShowFile.isVisible()) await fileHeading.click();
+      await addShowFile.click();
+      await page.getByRole('dialog').locator('[name=file]').setInputFiles({
+        name:'План монтажу.pdf',mimeType:'application/pdf',buffer:Buffer.from('fixture')
+      });
+      await page.getByRole('dialog').getByRole('button',{name:'Зберегти',exact:true}).click();
+      const showFile=page.getByRole('button',{name:/План монтажу\.pdf/});
+      await page.getByRole('dialog').waitFor({state:'hidden'});
+      if(!await showFile.isVisible()) await fileHeading.click();
+      await showFile.waitFor();
+      const [download]=await Promise.all([page.waitForEvent('download'),showFile.click()]);
+      assert.equal(download.suggestedFilename(),'План монтажу.pdf');
       await page.getByRole('button',{name:'← Шоу'}).click();
       await page.getByRole('button',{name:'Склади',exact:true}).click();
       await page.getByRole('button',{name:'Додати склад'}).click();

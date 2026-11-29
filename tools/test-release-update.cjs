@@ -14,6 +14,8 @@ async function test() {
   const older = Object.fromEntries(scripts.map(file => [file,
     execFileSync('git',['show',olderRef+':'+file],{cwd:root,encoding:'utf8'})]));
   const candidate = Object.fromEntries(scripts.map(file => [file,fs.readFileSync(path.join(root,file),'utf8')]));
+  // Change the worker bytes to exercise the next update of an installed 2.2.7 client.
+  const future=Object.fromEntries(scripts.map(file=>[file,candidate[file].replaceAll('2.2.7','2.2.8-test')]));
   let current=older;
   const server=http.createServer((request,response)=>{
     const file=request.url.split('?')[0].slice(1);
@@ -23,7 +25,7 @@ async function test() {
       response.end(current[file]);
     }else if(file===''){
       response.setHeader('Content-Type','text/html;charset=utf-8');
-      const version=current===older?'legacy':'candidate';
+      const version=current===older?'legacy':current===future?'future':'candidate';
       response.end(`<!doctype html><title>Stage Base</title><h1>${version}</h1><dialog>Test editor</dialog><script src="./release.js?v=${version}"></script>`);
     }else{
       response.writeHead(404).end();
@@ -51,14 +53,35 @@ async function test() {
     assert.notEqual(version,'2.2.6');
     assert.equal(await page.getByRole('heading').textContent(),'candidate');
     assert.deepEqual(await page.evaluate(()=>caches.keys()),[]);
+    current=future;
+    await page.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});
+    await notice.waitFor({state:'visible'});
+    await page.evaluate(()=>{
+      window.testForegroundVisit=()=>{
+        Object.defineProperty(document,'hidden',{configurable:true,value:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        Object.defineProperty(document,'hidden',{configurable:true,value:false});
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      document.querySelector('dialog').showModal();
+      window.testForegroundVisit();
+    });
+    assert.equal(await page.evaluate(()=>stageRelease),version);
+    assert.equal(await notice.getByRole('button',{name:'Оновити'}).isEnabled(),true);
+    await Promise.all([page.waitForNavigation(),page.evaluate(()=>{
+      document.querySelector('dialog').close();
+      window.testForegroundVisit();
+    })]);
+    assert.equal(await page.getByRole('heading').textContent(),'future');
+    assert.equal(await page.evaluate(()=>stageRelease),'2.2.8-test');
     // Disconnect the actual server so that the worker must handle offline navigation.
     server.closeAllConnections();
     await new Promise(resolve=>server.close(resolve));
     const offline=await page.goto(base);
     assert.equal(offline.status(),503);
-    assert.equal(offline.headers()['x-stage-version'],version);
+    assert.equal(offline.headers()['x-stage-version'],'2.2.8-test');
     await page.getByRole('heading',{name:'Немає підключення'}).waitFor();
-    console.log('PASS PWA worker transition 2.2.6 → '+version+', open editor protection, offline response and empty Cache Storage');
+    console.log('PASS PWA worker transition 2.2.6 → '+version+', automatic next update on foreground, editor protection and offline response');
   }finally{
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

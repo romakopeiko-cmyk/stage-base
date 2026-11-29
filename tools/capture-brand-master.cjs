@@ -39,6 +39,13 @@ function fixture(signedIn) {
     profiles:[{id:userId,full_name:'Марія Дорошенко',job_title:'Продюсер',contact_phone:'+380 00 000 00 00',role_id:1,is_admin:true}],
     roles:[{id:1,code:'creative_producer',name:'Креативний продюсер'}],shows,warehouses,
     categories:[{id:categoryId,name:'Декорація'}],assets,stage_tasks:tasks,
+    stage_show_phases:[
+      {show_id:showId,phase:'preparation',starts_on:'2026-01-01',ends_on:'2026-01-05'},
+      {show_id:showId,phase:'setup',starts_on:'2026-01-07',ends_on:'2026-01-09'},
+      {show_id:showId,phase:'performances',starts_on:'2026-01-10',ends_on:'2026-02-28'},
+      {show_id:showId,phase:'strike',starts_on:'2026-03-01',ends_on:'2026-03-02'}
+    ],
+    stage_show_files:[{show_id:showId,name:'Технічний райдер.pdf',bytes:154624,storage_path:showId+'/fixture.pdf'}],
     asset_photos:[...assets.map((asset,i)=>photo(asset.id,0,`asset-${i}.webp`)),photo(assetId,1,'asset-1.webp'),photo(assetId,2,'asset-4.webp'),photo(kitId,1,'asset-5.webp')],
     asset_documents:[{id:1,asset_id:kitId,name:'Схема монтажу.pdf',storage_path:'schema.pdf'}],
     asset_components:[{id:1,asset_id:kitId,name:'Центральна арка',quantity:1,condition:'good'},
@@ -64,7 +71,7 @@ function fixture(signedIn) {
     auth:{getSession:async()=>({data:{session:signedIn?{user}:null}})},
     from,
     rpc:async name=>({data:({
-      has_permission:true,stage_list_reservations:{reservations:[]},stage_import_catalog_page:[],
+      has_permission:true,stage_catalog_favorites:[],stage_catalog_stock_now:[{asset_id:kitId,state:'available',free_quantity:1}],stage_list_reservations:{reservations:[]},stage_import_catalog_page:[],
       stage_v1_invitation_options:{permissions:[{code:'assets.view',name:'Перегляд каталогу'},{code:'assets.edit',name:'Редагування майна'}],invitations:[],shows,warehouses},
       stage_v1_catalog_members:[
         {id:userId,name:'Марія Дорошенко',email:'fixture@example.invalid',job:'Продюсер',admin:true,active:true},

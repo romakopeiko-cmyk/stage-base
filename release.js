@@ -24,8 +24,13 @@ function startReleaseUpdates() {
     update.type = 'button';
     update.className = 'primary';
     update.textContent = 'Оновити';
-    update.onclick = () => {
-      if (document.querySelector('dialog[open]')) {
+    const working = () => document.querySelector('dialog[open]') ||
+      [...document.querySelectorAll('video')].some(video => video.srcObject?.active) ||
+      document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');
+    const activate = automatic => {
+      if (activateRequested || !banner.isConnected) return;
+      if (working()) {
+        if (automatic) return;
         label.textContent = 'Збережіть або закрийте форму, потім оновіть застосунок.';
         return;
       }
@@ -39,6 +44,13 @@ function startReleaseUpdates() {
         label.textContent = 'Оновлення ще очікує. Спробуйте повторити.';
       }, 10000);
     };
+    update.onclick = () => activate(false);
+    // Renew on the next foreground visit, while leaving an open editor or camera intact.
+    let wasHidden = document.hidden;
+    document.addEventListener('visibilitychange', () => {
+      if (wasHidden && !document.hidden) activate(true);
+      wasHidden = document.hidden;
+    });
     banner.append(label, update);
     document.body.append(banner);
   }
