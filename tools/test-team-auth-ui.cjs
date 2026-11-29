@@ -105,6 +105,8 @@ async function test() {
       await dialog.getByRole('button',{name:'Надіслати повторно'}).click();
       await dialog.waitFor({state:'hidden'});
       assert.deepEqual(await page.evaluate(()=>teamCalls.filter(call=>call[0]==='send').at(-1)[1]),{invitation_id:'failed'});
+      assert.equal(await page.locator('#team-panel-members').isVisible(),false);
+      await page.getByRole('button',{name:'Працівники',exact:true}).click();
       await page.getByLabel('Дії працівника').first().click();
       await page.getByRole('button',{name:'Права доступу'}).click();
       assert.match(await dialog.locator('.team-summary').textContent(),/Дозволи 1 · Шоу усі доступні · Склади усі доступні/);
@@ -127,6 +129,11 @@ async function test() {
     await page.getByRole('heading',{name:'Створіть пароль'}).waitFor();
     assert.equal(new URL(page.url()).hash,'');
     assert.equal(new URL(page.url()).searchParams.has('stage_invite'),false);
+    await page.getByLabel('Новий пароль',{exact:true}).fill('1234');
+    await page.getByLabel('Повторіть пароль').fill('4321');
+    await page.getByRole('button',{name:'Зберегти пароль'}).click();
+    await page.getByText('Введіть щонайменше 6 символів.').waitFor();
+    await page.getByText('Паролі не збігаються.').waitFor();
     await page.getByLabel('Новий пароль',{exact:true}).fill('Fixture-password-9001');
     await page.getByLabel('Повторіть пароль').fill('Fixture-password-9001');
     await page.getByRole('button',{name:'Зберегти пароль'}).click();
