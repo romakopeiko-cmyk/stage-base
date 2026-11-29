@@ -38,7 +38,8 @@ function bindTeamChoices() {
   const content = modal.querySelector('.team-form');
   const summary = modal.querySelector('.team-summary');
   const individual=content.querySelector('[data-individual]');
-  const applyMode=()=>{individual.hidden=content.querySelector('[name=access_mode]:checked').value==='full';};
+  const applyMode=()=>{const full=content.querySelector('[name=access_mode]:checked').value==='full';individual.hidden=full;
+    content.querySelectorAll('[data-scope]').forEach(scope=>{scope.hidden=full;});};
   for(const group of content.querySelectorAll('[data-scope]')){
     const name=group.dataset.scope;
     const toggle=group.querySelector('input[name="all_'+name+'"]');
@@ -62,7 +63,7 @@ function bindTeamChoices() {
       if (button) button.textContent = count===choices.length?'Зняти всі':'Вибрати всі';
     }
     const values = new FormData(content.closest('form'));
-    const scope = name=>values.has('all_'+name)?'усі доступні':String(values.getAll(name).length);
+    const scope = name=>values.get('access_mode')==='full'||values.has('all_'+name)?'усі доступні':String(values.getAll(name).length);
     const actions=values.getAll('actions');
     const permission=values.get('access_mode')==='full'?'Повний доступ':('Дозволи '+actions.length);
     summary.textContent = `${permission} · Шоу ${scope('shows')} · Склади ${scope('warehouses')}${values.has('admin')?' · Адміністратор':''}`;
@@ -95,29 +96,44 @@ function invitationState(record){
   return record.status;
 }
 
+let teamTab='members', teamFilter='all', teamQuery='';
+
+async function loadProfileTeamSummary(){
+  const section=app.querySelector('#profile-admin');
+  try{
+    const [details,people]=await Promise.all([take(db.rpc('stage_v1_invitation_options')),take(db.rpc('stage_v1_catalog_members'))]);
+    if(!section?.isConnected) return;
+    section.querySelector('#profile-team-count').textContent=
+      'Працівники '+people.filter(member=>!member.removed).length+
+      ' · Активні запрошення '+details.invitations.filter(invite=>invitationState(invite)==='pending').length;
+    section.hidden=false;
+    app.querySelector('#profile-admin-label').hidden=false;
+  }catch{}
+}
+
 async function renderTeamOnboarding() {
   const [data,members] = await Promise.all([take(db.rpc('stage_v1_invitation_options')),take(db.rpc('stage_v1_catalog_members'))]);
   if (page !== 'team-onboarding') return;
   const pending = data.invitations.filter(invitation=>invitationState(invitation)==='pending').length;
   app.innerHTML = `<div class="stage-heading"><h1>Команда</h1>
-    <button type="button" id="team-invitations">Запрошення <span class="team-count">${pending}</span></button></div>
-    <p class="team-intro">Працівники та їхні права доступу.</p>
-    <div class="location-search" hidden><input type="search" id="team-search" aria-label="Пошук працівника" placeholder="Ім’я, посада або пошта"></div>
+    <button type="button" class="primary" id="team-add" aria-label="Запросити працівника">+ Запросити</button></div>
+    <div class="location-search"><input type="search" id="team-search" aria-label="Пошук працівника" placeholder="Ім’я, посада або пошта" value="${esc(teamQuery)}"></div>
+    <div class="team-tabs" role="group" aria-label="Розділи команди"><button type="button" data-team-tab="members">Працівники</button><button type="button" data-team-tab="invites">Запрошення <span class="team-count">${pending}</span></button></div>
+    <div id="team-panel-members">
     <div class="location-filters team-filters" role="group" aria-label="Статус працівника">
     <button type="button" data-team-filter="all" aria-pressed="true">${ico('people')} Усі (${members.length})</button>
     <button type="button" data-team-filter="admin" aria-pressed="false">${ico('lock')} Адміністратори</button>
     <button type="button" data-team-filter="active" aria-pressed="false">Активні</button>
     <button type="button" data-team-filter="inactive" aria-pressed="false">Деактивовані</button><button type="button" data-team-filter="removed" aria-pressed="false">Видалені</button></div>
     <section id="team-members"></section><p class="team-note" id="team-empty" hidden>Працівників не знайдено.</p>
-    <button type="button" class="primary full" id="team-add">${ico('people')} <strong>Запросити працівника</strong><span aria-hidden="true">›</span></button><section id="invitation-list"><h2>Запрошення</h2><label class="team-choice"><input type="checkbox" id="team-invite-archive"> Архів запрошень</label><p class="team-note" id="team-invites-empty"></p><div id="team-invite-rows"></div></section>`;
+    </div><section id="invitation-list"><p class="team-note" id="team-invites-empty"></p><div id="team-invite-rows"></div></section>`;
   app.querySelector('#team-add').onclick = () => onboardingForm(data);
   const add=document.querySelector('#stage-location-add');
   if(add) add.hidden=true;
-  app.querySelector('#team-invitations').onclick = () => app.querySelector('#invitation-list').scrollIntoView();
   const memberList = app.querySelector('#team-members');
   const search = app.querySelector('#team-search');
   const statusButtons = [...app.querySelectorAll('[data-team-filter]')];
-  let filter='all';
+  let filter=teamFilter;
   for (const member of members) {
     const entry = document.createElement('article');
     entry.className = 'card team-entry';
@@ -126,16 +142,20 @@ async function renderTeamOnboarding() {
     entry.dataset.removed=String(Boolean(member.removed));
     entry.dataset.search=[member.name,member.email,member.job].join(' ').toLocaleLowerCase('uk');
     entry.innerHTML = `<div class="team-member-copy"><span class="task-avatar" aria-hidden="true">${esc(stageInitials(member.name||member.email||''))}</span><div><strong>${esc(member.name)}</strong>${member.job?'<p>'+esc(member.job)+'</p>':''}
-      <p>${esc(member.email)}</p><span class="stage-pill" data-tone="${member.admin?'waiting':member.active?'doing':'blocked'}">${member.removed?'Видалений':member.active?(member.admin?'Адміністратор':'Активний'):'Деактивований'}</span></div></div>
+      <p>${esc(member.email)}</p><span class="stage-pill" data-tone="${member.admin?'waiting':member.active?'doing':'blocked'}">${member.removed?'Видалений':member.active?'Активний':'Деактивований'}</span>${member.admin?'<span class="stage-pill" data-tone="waiting">Адміністратор</span>':''}</div></div>
       <details class="team-member-menu"><summary aria-label="Дії працівника">${ico('more')}</summary><div class="team-actions"></div></details>`;
     const actions = entry.querySelector('.team-actions');
+    addTeamAction(actions,'Переглянути профіль',()=>viewTeamPerson(member));
     if(member.editable && !member.removed){
       addTeamAction(actions,'Редагувати',()=>editTeamPerson(member));
       addTeamAction(actions,'Права доступу',()=>editCatalogMember(member,data));
       addTeamAction(actions,member.active?'Деактивувати':'Активувати',()=>changeTeamMemberState(member,member.active?'inactive':'active'));
-      addTeamAction(actions,'Видалити з команди',()=>changeTeamMemberState(member,'removed'));
+      if(data.permanent_deletion) addTeamAction(actions,'Остаточно видалити',()=>deleteTeamPerson(member));
     }
-    if(member.editable && member.removed) addTeamAction(actions,'Відновити',()=>changeTeamMemberState(member,'active'));
+    if(member.editable && member.removed){
+      addTeamAction(actions,'Відновити',()=>changeTeamMemberState(member,'active'));
+      if(data.permanent_deletion) addTeamAction(actions,'Остаточно видалити',()=>deleteTeamPerson(member));
+    }
     if(member.editable && member.id!==me.id && me.catalogPermissions?.['team.manage']){
       const recipients=members.filter(row=>row.editable && row.active && !row.removed && row.id!==member.id);
       if(recipients.length) addTeamAction(actions,'Передати активні завдання',()=>transferTeamTasks(member,recipients));
@@ -165,10 +185,8 @@ async function renderTeamOnboarding() {
     app.querySelector('#team-empty').hidden=shown!==0;
     statusButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.teamFilter===filter)));
   };
-  search.oninput=updateMembers;
-  for (const button of statusButtons) button.onclick=()=>{filter=button.dataset.teamFilter;updateMembers();};
+  for (const button of statusButtons) button.onclick=()=>{filter=teamFilter=button.dataset.teamFilter;updateMembers();};
   updateMembers();
-  const archive=app.querySelector('#team-invite-archive');
   const invitationList=app.querySelector('#team-invite-rows');
   const states={accepted:'Прийнято',expired:'Прострочено',cancelled:'Відкликано',archived:'Приховано з основного списку'};
   const deliveries={not_sent:'Не надіслано',sending:'Надсилаємо',sent:'Надіслано',failed:'Помилка надсилання'};
@@ -178,25 +196,38 @@ async function renderTeamOnboarding() {
     invitationList.replaceChildren();
     for(const record of data.invitations){
       const state=invitationState(record);
-      if((state!=='pending')!==archive.checked) continue;
+      if(record.archived_at || ![record.name,record.job,record.email].join(' ').toLocaleLowerCase('uk').includes(teamQuery.trim().toLocaleLowerCase('uk'))) continue;
       const card=document.createElement('article');
       card.className='card team-entry';
       const label=state==='pending'?(deliveries[record.delivery_state]||'Стан надсилання невідомий'):states[state];
       const detail=state==='pending'&&record.delivery_state==='sent'?'Очікує прийняття':reasons[record.delivery_error];
-      card.innerHTML=`<div><strong>${esc(record.email)}</strong><p class="team-note">${esc(label)}${detail?' · '+esc(detail):''}</p></div>
-        <div class="team-actions"></div>`;
+      const date=record.created_at?new Date(record.created_at).toLocaleDateString('uk-UA'):'';
+      card.innerHTML=`<div><strong>${esc(record.name||record.email)}</strong>${record.job?`<p>${esc(record.job)}</p>`:''}
+        ${record.name?`<p>${esc(record.email)}</p>`:''}<p class="team-note">${esc(date)}${date?' · ':''}${esc(label)}${detail?' · '+esc(detail):''}</p></div>
+        <details class="team-member-menu"><summary aria-label="Дії запрошення">${ico('more')}</summary><div class="team-actions"></div></details>`;
       const actions=card.querySelector('.team-actions');
       if(record.status==='pending' && !record.archived_at){
         addTeamAction(actions,'Надіслати повторно',()=>retryTeamInvitation(record));
         addTeamAction(actions,'Відкликати',()=>archiveTeamInvitation(record,false));
       }
-      if(!record.archived_at) addTeamAction(actions,'Видалити зі списку',()=>archiveTeamInvitation(record,true));
+      if(!record.archived_at) addTeamAction(actions,'Видалити',()=>archiveTeamInvitation(record,true));
       invitationList.append(card);
     }
-    app.querySelector('#team-invites-empty').textContent=invitationList.children.length?'':(archive.checked?'Архів порожній.':'Активних запрошень немає.');
+    app.querySelector('#team-invites-empty').textContent=invitationList.children.length?'':'Запрошень не знайдено.';
   };
-  archive.onchange=drawInvitations;
-  drawInvitations();
+  const tabs=[...app.querySelectorAll('[data-team-tab]')];
+  const drawTab=()=>{
+    const invitations=teamTab==='invites';
+    app.querySelector('#team-panel-members').hidden=invitations;
+    app.querySelector('#invitation-list').hidden=!invitations;
+    search.setAttribute('aria-label',invitations?'Пошук запрошення':'Пошук працівника');
+    tabs.forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.teamTab===teamTab)));
+    if(invitations) drawInvitations(); else updateMembers();
+  };
+  tabs.forEach(tab=>tab.onclick=()=>{teamTab=tab.dataset.teamTab;drawTab();});
+  search.oninput=()=>{teamQuery=search.value;drawTab();};
+  drawTab();
+  if(teamScroll && page==='team-onboarding') requestAnimationFrame(()=>scrollTo(0,teamScroll));
 }
 
 function addTeamAction(container,label,action) {
@@ -219,6 +250,7 @@ function retryTeamInvitation(invitation) {
   form('Повторне надсилання',`<p>${esc(invitation.email)}</p><p class="team-error" role="alert"></p>`,async()=>{
     try {
       const result = await sendTeamInvitation({invitation_id:invitation.id});
+      teamTab='invites';
       toast(result.message);
       return true;
     } catch (error) {
@@ -253,9 +285,10 @@ function onboardingForm(data) {
       const result = await sendTeamInvitation(savedId?{invitation_id:savedId}:{
         full_access:values.get('access_mode')==='full',admin:values.has('admin'),
         name:values.get('name'),email:values.get('email'),job:values.get('job'),phone:values.get('phone'),
-        actions:values.getAll('actions'),shows:values.has('all_shows')?null:values.getAll('shows'),
-        warehouses:values.has('all_warehouses')?null:values.getAll('warehouses')
+        actions:values.getAll('actions'),shows:values.get('access_mode')==='full'||values.has('all_shows')?null:values.getAll('shows'),
+        warehouses:values.get('access_mode')==='full'||values.has('all_warehouses')?null:values.getAll('warehouses')
       });
+      teamTab='invites';
       toast(result.message);
       return true;
     } catch(error) {
@@ -285,8 +318,8 @@ function editCatalogMember(member,data) {
       await take(db.rpc('stage_v1_save_catalog_member',{
         p_member:member.id,p_job:values.get('job'),p_active:member.active,
         p_actions:values.get('access_mode')==='full'?data.permissions.map(permission=>permission.code):values.getAll('actions'),
-        p_shows:values.has('all_shows')?data.shows.map(show=>show.id):values.getAll('shows'),
-        p_warehouses:values.has('all_warehouses')?data.warehouses.map(warehouse=>warehouse.id):values.getAll('warehouses')
+        p_shows:values.get('access_mode')==='full'||values.has('all_shows')?data.shows.map(show=>show.id):values.getAll('shows'),
+        p_warehouses:values.get('access_mode')==='full'||values.has('all_warehouses')?data.warehouses.map(warehouse=>warehouse.id):values.getAll('warehouses')
       }));
       toast('Права доступу збережено.');
       return true;
@@ -296,9 +329,13 @@ function editCatalogMember(member,data) {
 }
 
 function archiveTeamInvitation(record,hide) {
-  form(hide?'Видалити запрошення зі списку':'Відкликати запрошення',
+  form(hide?'Остаточно видалити запрошення':'Відкликати запрошення',
     `<p>${esc(record.email)}</p>${record.status==='pending'?'<p>Працівник втратить можливість зареєструватися за цим посиланням.</p>':''}`,async()=>{
-      try{await take(db.rpc('stage_v2_archive_invitation',{p_id:record.id,p_hide:hide}));return true;}
+      try{
+        await take(hide?db.rpc('stage_v3_delete_invitation',{p_invitation:record.id})
+          :db.rpc('stage_v2_archive_invitation',{p_id:record.id,p_hide:false}));
+        return true;
+      }
       catch(error){fail(error);return false;}
   });
 }
@@ -343,4 +380,33 @@ function transferTeamTasks(member,recipients) {
       return true;
     }catch(error){fail(error);return false;}
   });
+}
+
+function viewTeamPerson(person){
+  modal.classList.remove('stage-form-page');
+  modal.innerHTML=`<h2>${esc(person.name)}</h2><dl class="team-profile-data">
+    <dt>Посада</dt><dd>${esc(person.job||person.role||'Не вказано')}</dd><dt>Email</dt><dd>${esc(person.email)}</dd>
+    <dt>Телефон</dt><dd>${esc(person.phone||'Не вказано')}</dd></dl><button class="full" type="button" data-close>Закрити</button>`;
+  modal.querySelector('[data-close]').onclick=()=>modal.close();
+  modal.showModal();
+}
+
+async function deleteTeamPerson(person){
+  try{
+    const blockers=await take(db.rpc('stage_v3_member_dependencies',{p_member:person.id}));
+    if(page!=='team-onboarding'||modal.open) return;
+    if(Object.keys(blockers).length){
+      const tasks=blockers['stage_tasks.owner_id'];
+      const assets=blockers['assets.responsible_id'];
+      const message=[tasks?'Завдання: '+tasks:'',assets?'Майно під відповідальністю: '+assets:''].filter(Boolean).join(' · ');
+      form('Є робочі зв’язки',`<p>${esc(person.name)}</p><p>${esc(message)}</p><p>Передайте активні завдання через меню працівника та відповідальність за майно через складський процес. Записи історії збережено.</p>`,async()=>true);
+      modal.querySelector('[type=submit]').textContent='Гаразд';
+      return;
+    }
+    form('Остаточне видалення',`<p>${esc(person.name)}</p><p>Обліковий запис, профіль і дозволи буде видалено. Дію неможливо скасувати.</p>`,async()=>{
+      try{await take(db.rpc('stage_v3_delete_member',{p_member:person.id}));toast('Працівника видалено.');return true;}
+      catch(e){fail(e);return false;}
+    });
+    modal.querySelector('[type=submit]').textContent='Остаточно видалити';
+  }catch(error){fail(error);}
 }

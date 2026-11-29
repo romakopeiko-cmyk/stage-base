@@ -173,14 +173,48 @@ dialog{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-ins
   <div class="stage-header-tools"><button id="stage-search" type="button" aria-label="Пошук" hidden></button>
   <button id="stage-location-add" class="primary" type="button" hidden></button>
   <button id="stage-bell" type="button" onclick="go('notifications')" aria-label="Сповіщення"></button></div>
-</header><main id="app"></main><nav><button onclick="go('tasks')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 1.5 1.5L8 5m2 1h10M4 12l1.5 1.5L8 11m2 1h10M4 18l1.5 1.5L8 17m2 1h10"/></svg></b>Завдання</button><button onclick="go('catalog')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></b>Каталог</button><button class="scan" onclick="go('lookup')" aria-label="Сканувати QR або знайти за номером"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h3v3H8zm6 0h2v2h-2zm-6 6h3v3H8zm6 0h3v3h-3z"/></svg></button><button onclick="go('shows')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 9l17-5-1-3L2 6zM7 5l3 3m4-5 3 3"/></svg></b>Шоу</button><button onclick="go('profile')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2z"/></svg></b>Профіль</button></nav><dialog id="modal"></dialog><div id="toast"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="./labels.js?v=2.2.7"></script><script src="./reservations.js?v=2.2.2"></script><script src="./import-xlsx.js?v=2.2.2"></script><script src="./import-intake.js?v=2.2.4"></script><script src="./catalog-assistant.js?v=2.2.7"></script><script src="./catalog-browse.js?v=2.2.7"></script><script src="./show-workspace.js?v=2.2.7"></script><script src="./catalog.js?v=2.2.7"></script><script src="./asset-detail.js?v=2.2.7"></script><link rel="stylesheet" href="./team-onboarding.css?v=2.2.8"><script src="./team-onboarding.js?v=2.2.8"></script><script src="./auth-onboarding.js?v=2.2.8"></script><script src="./stock.js?v=2.2.7"></script><script src="./inventory.js?v=2.2.7"></script><script src="./repairs.js?v=2.2.7"></script><script src="./team-tasks.js?v=2.2.9"></script><script src="./tasks.js?v=2.2.7"></script><link rel="stylesheet" href="./stage-brand.css?v=2.2.7"><script src="./release.js?v=2.2.8"></script><script>
+</header><main id="app"></main><nav><button onclick="go('tasks')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 1.5 1.5L8 5m2 1h10M4 12l1.5 1.5L8 11m2 1h10M4 18l1.5 1.5L8 17m2 1h10"/></svg></b>Завдання</button><button onclick="go('catalog')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></b>Каталог</button><button class="scan" onclick="go('lookup')" aria-label="Сканувати QR або знайти за номером"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h3v3H8zm6 0h2v2h-2zm-6 6h3v3H8zm6 0h3v3h-3z"/></svg></button><button onclick="go('shows')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 9l17-5-1-3L2 6zM7 5l3 3m4-5 3 3"/></svg></b>Шоу</button><button onclick="go('profile')"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2z"/></svg></b>Профіль</button></nav><dialog id="modal"></dialog><div id="toast"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="./labels.js?v=2.2.7"></script><script src="./reservations.js?v=2.2.2"></script><script src="./import-xlsx.js?v=2.2.2"></script><script src="./import-intake.js?v=2.2.4"></script><script src="./catalog-assistant.js?v=2.2.7"></script><script src="./catalog-browse.js?v=2.2.7"></script><script src="./show-workspace.js?v=2.2.7"></script><script src="./catalog.js?v=2.2.7"></script><script src="./asset-detail.js?v=2.2.7"></script><link rel="stylesheet" href="./team-onboarding.css?v=2.2.9"><script src="./team-onboarding.js?v=2.2.9"></script><script src="./auth-onboarding.js?v=2.2.9"></script><script src="./stock.js?v=2.2.7"></script><script src="./inventory.js?v=2.2.7"></script><script src="./repairs.js?v=2.2.7"></script><script src="./team-tasks.js?v=2.2.9"></script><script src="./tasks.js?v=2.2.7"></script><link rel="stylesheet" href="./stage-brand.css?v=2.2.9"><script src="./release.js?v=2.2.9"></script><script>
 const paths={"home": "<path d=\"M3 10l9-7 9 7v11h-6v-7H9v7H3z\"/>", "catalog": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/>", "lookup": "<path d=\"M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h3v3H8zm6 0h2v2h-2zm-6 6h3v3H8zm6 0h3v3h-3z\"/>", "shows": "<rect x=\"3\" y=\"9\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M3 9l17-5-1-3L2 6zM7 5l3 3m4-5 3 3\"/>", "profile": "<circle cx=\"12\" cy=\"7\" r=\"4\"/><path d=\"M4 21v-2a8 8 0 0116 0v2z\"/>", "box": "<path d=\"M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10\"/>", "layers": "<path d=\"M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5\"/>", "calendar": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M7 2v6m10-6v6M3 11h18\"/>", "tool": "<path d=\"M14 6l4 4 4-4a7 7 0 01-9 9l-7 7-4-4 7-7a7 7 0 019-9z\"/>", "bell": "<path d=\"M4 18h16l-2-4V9a6 6 0 00-12 0v5zM10 21h4\"/>", "plus": "<path d=\"M12 4v16M4 12h16\"/>"};function ico(n){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[n]||paths.box}</svg>`} ;
 let page = 'login';
 const app = document.querySelector('#app');
 const modal = document.querySelector('#modal');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function toast(t){let e=document.querySelector('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',3000)}function go(p){if(p!=='lookup')stopCamera();page=p;render();scrollTo(0,0)}
-function form(title,body,fn,fullPage=false){modal.classList.toggle('stage-form-page',fullPage);modal.innerHTML=`${fullPage?stageInnerHeader('Закрити форму'):''}<h2>${title}</h2><form>${body}<div class="stage-form-actions"><button class="primary full" type="submit">Зберегти</button><button class="full" type="button" onclick="modal.close()">Скасувати</button></div></form>`;modal.querySelector('form').onsubmit=async e=>{e.preventDefault();const submit=e.target.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;try{if(await fn(new FormData(e.target))!==false){modal.close();render()}}finally{submit.disabled=false}};modal.showModal();if(fullPage) fitStageEditor()}function field(n,t,type='text',req=true){return `<label>${t}<input name="${n}" type="${type}" ${req?'required':''}></label>`}
+function toast(t){let e=document.querySelector('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',3000)}const stageTeamPaths=new Set(['profile','team-onboarding']);
+let teamScroll=0;
+function go(p){
+ if(stageTeamPaths.has(page)&&stageTeamPaths.has(p)&&page!==p){
+   if(page==='team-onboarding') teamScroll=scrollY;
+   if(history.state?.stageTeamPage!==page) history.replaceState({...history.state,stageTeamPage:page},'');
+   history.pushState({stageTeamPage:p},'');
+ }
+ if(p!=='lookup')stopCamera();
+ page=p;render();scrollTo(0,p==='team-onboarding'?teamScroll:0);
+}
+window.addEventListener('popstate',event=>{
+ const target=event.state?.stageTeamPage;
+ if(!me||!stageTeamPaths.has(target)||!stageTeamPaths.has(page)) return;
+ if(modal.open&&!cancelStageForm()){
+   history.pushState({stageTeamPage:page},'');
+   return;
+ }
+ if(page==='team-onboarding') teamScroll=scrollY;
+ page=target;render();scrollTo(0,target==='team-onboarding'?teamScroll:0);
+});
+function cancelStageForm(){
+ const current=modal.querySelector('form[data-stage-dirty]');
+ if(current&&!window.confirm('Вийти без збереження змін?')) return false;
+ modal.close();
+ return true;
+}
+modal.addEventListener('cancel',event=>{if(modal.querySelector('form[data-stage-dirty]')){event.preventDefault();cancelStageForm();}});
+modal.addEventListener('input',event=>{
+ if(modal.classList.contains('stage-form-page')) event.target.closest('form')?.setAttribute('data-stage-dirty','');
+});
+modal.addEventListener('change',event=>{
+ if(modal.classList.contains('stage-form-page')) event.target.closest('form')?.setAttribute('data-stage-dirty','');
+});
+
+function form(title,body,fn,fullPage=false){modal.classList.toggle('stage-form-page',fullPage);modal.innerHTML=`${fullPage?stageInnerHeader('Закрити форму'):''}<h2>${title}</h2><form>${body}<div class="stage-form-actions"><button class="primary full" type="submit">Зберегти</button><button class="full" type="button" onclick="cancelStageForm()">Скасувати</button></div></form>`;modal.querySelector('form').onsubmit=async e=>{e.preventDefault();const submit=e.target.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;try{if(await fn(new FormData(e.target))!==false){modal.close();render()}}finally{submit.disabled=false}};modal.showModal();if(fullPage) fitStageEditor()}function field(n,t,type='text',req=true){return `<label>${t}<input name="${n}" type="${type}" ${req?'required':''}></label>`}
 function fitStageEditor(){
  const viewport=window.visualViewport;
  const fit=()=>{
@@ -204,7 +238,7 @@ function fitStageEditor(){
 const brandMark='<img class="stage-wordmark" src="./icons/stage-wordmark.png" alt="Stage Base by Stage Show Company" width="113" height="32">';
 const stageInitials=name=>name.trim().split(/\s+/).slice(0,2).map(word=>word[0]||'').join('').toUpperCase();
 function stageInnerHeader(label){
- return `<div class="stage-inner-header"><button type="button" class="stage-icon-button" onclick="modal.close()" aria-label="${esc(label)}">${ico('back')}</button>${brandMark}</div>`;
+ return `<div class="stage-inner-header"><button type="button" class="stage-icon-button" onclick="cancelStageForm()" aria-label="${esc(label)}">${ico('back')}</button>${brandMark}</div>`;
 }
 function renderStageHeader(){
  const targets={shows:['catalog','Каталог'],detail:['catalog','Каталог'], 'location-detail':['shows',locationTab==='shows'?'Шоу':'Склади'],
@@ -300,7 +334,21 @@ function toggleLoginPassword(button){
 }
 const passwordToggle=()=>`<button class="login-eye" type="button" aria-label="Показати пароль" aria-pressed="false" onclick="toggleLoginPassword(this)">${ico('eye')}</button>`;
 async function loginLive(e){e.preventDefault();if(busy)return;busy=true;const b=e.target.querySelector('button[type=submit]');b.disabled=true;try{await take(db.auth.signInWithPassword({email:e.target.email.value.trim(),password:e.target.password.value}));await loadLive();go('tasks')}catch(e){me=null;await db.auth.signOut();fail(e)}finally{busy=false;b.disabled=false}}
-function changeOwnPassword(){form('Зміна пароля','<label>Новий пароль<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><label>Повторіть пароль<input name="confirm" type="password" autocomplete="new-password" minlength="12" required></label>',async d=>{if(d.get('password')!==d.get('confirm')){toast('Паролі не збігаються');return false}try{await take(db.auth.updateUser({password:d.get('password')}));toast('Пароль змінено');return true}catch(e){fail(e);return false}})}
+function changeOwnPassword(){
+ form('Зміна пароля',stagePasswordFields()+'<p class="auth-feedback" role="status"></p>',async values=>{
+   const editor=modal.querySelector('form');
+   if(!validateStagePassword(editor,values)) return false;
+   try{await take(db.auth.updateUser({password:values.get('password')}));toast('Пароль змінено.');return true}
+   catch(e){
+     if(e.code==='weak_password'||e.code==='validation_failed'||e.code==='same_password'){
+       setStagePasswordError(editor,'password',e.code==='same_password'?'Введіть новий пароль.':'Пароль не відповідає вимогам сервера. Спробуйте довший пароль.');
+     }else editor.querySelector('.auth-feedback').textContent='Не вдалося змінити пароль. Спробуйте ще раз.';
+     return false;
+   }
+ },true);
+ modal.querySelector('form').noValidate=true;
+}
+
 async function logoutLive(){stopCamera();await db.auth.signOut();me=null;aiAvailableFor=null;aiSearchTerms=[];records=[];importedCatalog=[];catalogPhotoUrls.clear();resetCatalogBrowse();refs={};active=null;selectedLocation=null;locationTab='shows';locationStatus='all';if(typeof taskShowFilter!=='undefined')taskShowFilter='';catalogScroll=0;returnToCatalog=false;catalogVisible=36;Object.assign(catalog,{query:'',category:'',show:'',warehouse:'',condition:'',availability:'',favorite:'',kind:'',sort:'name',layout:catalogLayoutPreference()});go('login')}
 function liveDetail(id){active=records.find(a=>a.id===id);if(active)go('detail')}
 function liveForm(asset){
@@ -540,7 +588,7 @@ function renderStageProfile() {
  const action=(icon,label,onclick)=>`<button type="button" class="stage-profile-row" onclick="${onclick}">${ico(icon)}
   <strong>${label}</strong><span aria-hidden="true">›</span></button>`;
  app.innerHTML=`<h1>Профіль</h1>
- <section class="stage-section stage-profile stage-profile-identity">
+ <h2 class="team-section-title">Особистий профіль</h2><section class="stage-section stage-profile stage-profile-identity">
    <span class="task-avatar" aria-hidden="true">${esc(stageInitials(name))}</span>
    <div><strong>${esc(name)}</strong>${me.job_title ? `<p>${esc(me.job_title)}</p>` : ''}
    ${me.is_admin?'<span class="stage-pill" data-tone="waiting">Адміністратор</span>':''}</div>
@@ -549,14 +597,18 @@ function renderStageProfile() {
    ${row('mail','Email',me.email)}${row('phone','Телефон',me.contact_phone||'Не вказано')}
    ${action('profile','Редагувати профіль','editOwnTeamProfile()')}
    ${me.job_title?row('profile','Посада',me.job_title):''}
-   ${me.is_admin?action('people','Команда',"go('team-onboarding')"):''}
  </section>
+ ${me.is_admin?`<h2 class="team-section-title" id="profile-admin-label" hidden>Адміністрування</h2>
+ <section class="stage-section stage-profile-table" id="profile-admin" hidden>
+  ${action('people','Команда',"go('team-onboarding')")}<p id="profile-team-count"></p></section>`:''}
+ <h2 class="team-section-title">Налаштування</h2>
  <section class="stage-section stage-profile-table">
    ${action('bell','Сповіщення',"go('notifications')")}
    ${action('lock','Встановити або змінити пароль','changeOwnPassword()')}
  </section>
  <section class="stage-section stage-profile-table">${row('info','Версія',stageRelease)}</section>
  <button type="button" class="full stage-logout" onclick="logoutLive()">${ico('logout')} Вийти з акаунта</button>`;
+ if(me.is_admin) loadProfileTeamSummary();
 }
 
 async function renderInbox() {

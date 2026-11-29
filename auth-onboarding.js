@@ -3,6 +3,34 @@
 let authScreen = '';
 const authSetupKey = 'stage-base-password-setup';
 
+const stagePasswordMinimum=6;
+
+function stagePasswordFields(){
+  const field=(name,label)=>`<label class="auth-label"><span id="password-${name}-label">${label}</span><span class="loginfield">${ico('lock')}<input
+    name="${name}" type="password" autocomplete="new-password" aria-labelledby="password-${name}-label" aria-describedby="password-${name}-error">
+    ${typeof passwordToggle==='function'?passwordToggle():''}</span>
+    <small class="password-field-error" id="password-${name}-error" aria-live="polite"></small></label>`;
+  return `<p class="demohint">Щонайменше ${stagePasswordMinimum} символів.</p>`
+    +field('password','Новий пароль')+field('confirm','Повторіть пароль');
+}
+
+function setStagePasswordError(form,name,message){
+  form.querySelector('#password-'+name+'-error').textContent=message;
+  form.elements[name].setAttribute('aria-invalid',String(Boolean(message)));
+}
+
+function validateStagePassword(form,values){
+  const password=values.get('password')||'';
+  const confirm=values.get('confirm')||'';
+  const length=[...password].length<stagePasswordMinimum?`Введіть щонайменше ${stagePasswordMinimum} символів.`:'';
+  const mismatch=!confirm?'Повторіть пароль.':password!==confirm?'Паролі не збігаються.':'';
+  setStagePasswordError(form,'password',length);
+  setStagePasswordError(form,'confirm',mismatch);
+  if(length||mismatch) form.elements[length?'password':'confirm'].focus();
+  return !length&&!mismatch;
+}
+
+
 function passwordSetupState(value) {
   try {
     if (value === null) sessionStorage.removeItem(authSetupKey);
@@ -23,13 +51,12 @@ function authScreenMarkup() {
   const invalid = authScreen === 'invalid';
   const heading = invalid ? 'Посилання недійсне' : authScreen === 'invite' ? 'Створіть пароль'
     : setup ? 'Новий пароль' : 'Відновлення пароля';
-  const passwordField = (name,label) => `<label class="auth-label">${label}<span class="loginfield">${ico('lock')}<input name="${name}" type="password" autocomplete="new-password" minlength="12" required>${typeof passwordToggle==='function'?passwordToggle():''}</span></label>`;
   const fields = invalid
     ? '<p>Посилання прострочене або вже використане. Попросіть адміністратора надіслати нове запрошення або відновіть пароль.</p>'
     : setup
-      ? '<p class="demohint">Щонайменше 12 символів.</p>'+passwordField('password','Новий пароль')+passwordField('confirm','Повторіть пароль')
+      ? stagePasswordFields()
       : '<label class="auth-label">Електронна пошта<span class="loginfield">'+ico('mail')+'<input name="email" type="email" autocomplete="email" required></span></label>';
-  return `<form class="loginform" onsubmit="submitAuthScreen(event)"><h1>${heading}</h1>${fields}
+  return `<form class="loginform" ${setup?'novalidate':''} onsubmit="submitAuthScreen(event)"><h1>${heading}</h1>${fields}
     <p class="auth-feedback" role="status"></p>
     ${invalid ? '' : `<button class="primary" type="submit">${setup?'Зберегти пароль':'Надіслати посилання'}</button>`}
     <button class="auth-link" type="button" onclick="leaveAuthScreen()">До входу</button></form>`;
@@ -51,10 +78,7 @@ async function submitAuthScreen(event) {
       feedback.textContent = 'Якщо для цієї адреси існує акаунт, надіслано посилання для відновлення.';
       return;
     }
-    if (values.get('password') !== values.get('confirm')) {
-      feedback.textContent = 'Паролі не збігаються.';
-      return;
-    }
+    if(!validateStagePassword(authForm,values)) return;
     const setup=passwordSetupState();
     if (mode==='invite' && (setup?.attempt || setup?.checkLegacy)) {
       if (!await take(db.rpc('stage_v2_password_setup_allowed',{p_attempt:setup.attempt||null}))) {
@@ -87,6 +111,11 @@ async function submitAuthScreen(event) {
       if (error.code !== 'PGRST116') toast('Пароль збережено. Спробуйте увійти ще раз.');
     }
   } catch (error) {
+    if (mode!=='request' && ['weak_password','same_password','validation_failed'].includes(error.code)) {
+      setStagePasswordError(authForm,'password',error.code==='same_password'
+        ?'Новий пароль має відрізнятися від поточного.':'Пароль не відповідає вимогам сервера. Спробуйте довший пароль.');
+      return;
+    }
     feedback.textContent = error.code === 'weak_password' ? 'Виберіть надійніший пароль.'
       : error.code === 'same_password' ? 'Новий пароль має відрізнятися від поточного.'
       : error.code === 'over_email_send_rate_limit' ? 'Досягнуто ліміту пошти Supabase. Спробуйте пізніше.'

@@ -36,3 +36,17 @@
  .stage-brand dialog.stage-form-page:has(.team-form) .stage-inner-header {position:static}
  .stage-brand dialog:has(.team-form) input:not([type=checkbox]):not([type=radio]) {font-size:16px}
 }
+
+.team-section-title{font-size:.88rem;margin:14px 0 6px;color:var(--stage-muted)}
+.team-tabs{display:flex;gap:6px;margin:8px 0 10px}
+.stage-brand .team-tabs button{min-height:36px;padding:6px 10px;border:1px solid var(--stage-line)}
+.stage-brand .team-tabs button[aria-pressed=true]{background:var(--stage-yellow);color:#111}
+.stage-brand .team-entry{align-items:flex-start;padding:10px;margin:6px 0}
+.stage-brand #team-add{width:auto;margin:0;min-height:40px}
+#profile-team-count{font-size:.84rem;color:var(--stage-muted);padding:0 10px;margin:4px 0 10px}
+.team-member-menu summary{min-width:42px;min-height:40px}
+.team-profile-data dt{font-size:.8rem;color:var(--stage-muted)}
+.team-profile-data dd{margin:2px 0 8px;overflow-wrap:anywhere}
+.stage-brand .password-field-error{color:var(--stage-red);min-width:0;white-space:normal}
+.password-field-error:empty{display:none}
+.stage-brand .loginfield:has([aria-invalid=true]){outline:1px solid var(--stage-red)}
