@@ -52,11 +52,13 @@ function renderAssetDetail(a) {
     app.querySelector('#livefiles').innerHTML='<h2>Фото та документи</h2><p>Можна додати після створення облікової картки.</p>';
     renderImportHistory(a,app.querySelector('#liveextra'));
     if(editOK()) action('Редагувати',()=>editImportDraft(a));
+    if(editOK()) action('Запит на видалення',()=>requestAssetArchive(a));
     if(createOK()) action('Підготувати до перевірки',()=>resolveImportItem({...a,id:a.import_id,fromCatalog:true}));
     return;
   }
   if(editOK()) action('Редагувати',()=>liveForm(a));
-  if(!a.is_archived) action('Додати в завдання',()=>showTaskAssetPicker(a));
+  if(editOK()&&!a.is_archived) action('Запит на видалення',()=>requestAssetArchive(a));
+  if(!a.is_archived&&taskAllows('read')&&(taskAllows('edit')||taskAllows('create'))) action('Додати в завдання',()=>showTaskAssetPicker(a));
   liveFiles(a.id);
   liveExtra(a.id);
 }

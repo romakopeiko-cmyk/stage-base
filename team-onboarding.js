@@ -1,7 +1,7 @@
 'use strict';
 
 const teamPermissionGroups = {
-  assets:'Каталог і файли', reservations:'Бронювання',
+  tasks:'Завдання', assets:'Каталог і файли', reservations:'Бронювання',
   shows:'Шоу', warehouses:'Склади', inventory:'Інвентаризація', repairs:'Ремонти', inspections:'Перевірки майна'
 };
 
