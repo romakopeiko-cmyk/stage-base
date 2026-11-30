@@ -72,6 +72,7 @@ function fixture(signedIn) {
     from,
     rpc:async name=>({data:({
       has_permission:true,stage_catalog_favorites:[],stage_catalog_stock_now:[{asset_id:kitId,state:'available',free_quantity:1}],stage_list_reservations:{reservations:[]},stage_import_catalog_page:[],
+      stage_task_party_options:[{id:userId,name:'Марія Дорошенко'},{id:ids[14],name:'Андрій Коваленко'}],
       stage_v1_invitation_options:{permissions:[{code:'assets.view',name:'Перегляд каталогу'},{code:'assets.edit',name:'Редагування майна'}],invitations:[],shows,warehouses},
       stage_v1_catalog_members:[
         {id:userId,name:'Марія Дорошенко',email:'fixture@example.invalid',job:'Продюсер',admin:true,active:true},

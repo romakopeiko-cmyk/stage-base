@@ -56,8 +56,10 @@ function fixture(board=false) {
     stage_catalog_favorites:[],stage_catalog_stock_now:[],
     stage_list_stock:{can_transfer:true,approved:[],outstanding:[]},
     stage_warehouse_inventory:{can_create:true,sessions:[],items:[]},
-    stage_list_repairs:{can_report:true,repairs:[]},stage_task_party_options:[{id:worker,name:'Виконавець'}],
-    stage_task_participants:[{task_id:42,assignee_name:'Виконавець'}]
+    stage_list_repairs:{can_report:true,repairs:[]},
+    stage_task_capabilities:{'tasks.read':true,'tasks.create':true,'tasks.edit':true,'tasks.status':true,'tasks.assign':false},
+    stage_task_party_options:[{id,name:profile.full_name},{id:worker,name:'Виконавець'},
+      {id:'00000000-0000-4000-8000-000000000067',name:'Постановник з довгим подвійним прізвищем'}]
   };
   window.supabase={createClient:()=>({
     auth:{getSession:async()=>({data:{session:{user:{id,email:'fixture@example.invalid'}}}})},
@@ -76,9 +78,17 @@ function fixture(board=false) {
         return {data:id};
       }
       if(name==='stage_assign_task_with_issuer'){
-        rows.stage_tasks.push({id:42,title:options.p_title,owner_id:worker,assigned_by:id,
-          show_id:show,priority:'medium',status:'review'});
-        return {data:42};
+        const task={id:rows.stage_tasks.at(-1).id+1,title:options.p_title,description:options.p_description,
+          owner_id:options.p_assignee,assigned_by:options.p_issuer,created_by:id,show_id:options.p_show,
+          priority:options.p_priority,status:options.p_assignee===options.p_issuer?'planned':options.p_show?'review':'doing'};
+        rows.stage_tasks.push(task);
+        return {data:task.id};
+      }
+      if(name==='stage_task_participants'){
+        const name=id=>rpcResults.stage_task_party_options.find(person=>person.id===id)?.name;
+        return {data:rows.stage_tasks.filter(task=>options.p_tasks.includes(task.id)).map(task=>({
+          task_id:task.id,assignee_name:name(task.owner_id),issuer_name:name(task.assigned_by||task.owner_id),creator_name:name(task.created_by)
+        }))};
       }
       if(name==='stage_save_show_phases'){
         const show=rows.shows.find(row=>row.id===options.p_show);
@@ -135,11 +145,13 @@ async function test() {
       await page.getByRole('button',{name:'Виконані',exact:true}).click();
       await page.getByRole('main').getByText('Підготувати декорації',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Нове завдання',exact:true}).click();
-      await page.getByRole('dialog').getByRole('button',{name:'Призначити завдання'}).click();
-      await page.getByRole('dialog').locator('select[name=show]').selectOption({label:'Тестове шоу'});
-      await page.getByRole('dialog').locator('select[name=person]').selectOption({label:'Виконавець'});
-      await page.getByRole('dialog').getByLabel('Назва',{exact:true}).fill('Командне завдання');
-      await page.getByRole('dialog').getByRole('button',{name:'Призначити',exact:true}).click();
+      const taskForm=page.getByRole('dialog',{name:'Створити завдання'});
+      await taskForm.locator('select[name=show]').selectOption({label:'Тестове шоу'});
+      await taskForm.locator('#task-person-recipient').click();
+      await taskForm.getByRole('searchbox',{name:'Пошук працівника · Кому'}).fill('вико');
+      await taskForm.getByRole('button',{name:'Виконавець',exact:true}).click();
+      await taskForm.getByLabel('Назва',{exact:true}).fill('Командне завдання');
+      await taskForm.getByRole('button',{name:'Створити завдання',exact:true}).click();
       await page.locator('.task-filter-panel summary').click();
       await page.locator('#task-scope').selectOption('team');
       await page.locator('.task-card').getByText('Підготувати декорації',{exact:true}).waitFor({state:'hidden'});
@@ -153,6 +165,9 @@ async function test() {
       await page.getByRole('button',{name:'Місяць',exact:true}).click();
       await page.getByRole('button',{name:'Нове завдання',exact:true}).click();
       const editor=page.getByRole('dialog');
+      await editor.locator('#task-person-issuer').click();
+      await editor.getByRole('searchbox',{name:'Пошук працівника · Від кого'}).fill('ДОВГИМ');
+      await editor.getByRole('button',{name:'Постановник з довгим подвійним прізвищем'}).click();
       await editor.getByLabel('Назва',{exact:true}).fill('Нове завдання з вкладенням');
       await editor.getByRole('button',{name:'Додати пункт'}).click();
       await editor.getByLabel('Пункт чекліста').fill('Підготувати кріплення');
@@ -162,9 +177,14 @@ async function test() {
       await editor.getByRole('button',{name:'Створити завдання',exact:true}).click();
       await editor.waitFor({state:'hidden'});
       await page.getByRole('button',{name:'Список',exact:true}).click();
+      await page.getByRole('button',{name:'Поставлені мною',exact:true}).click();
+      await page.getByText('Нове завдання з вкладенням',{exact:true}).waitFor({state:'hidden'});
+      if(!await page.locator('#task-scope').isVisible()) await page.locator('.task-filter-panel summary').click();
+      await page.locator('#task-scope').selectOption('created');
       await page.getByText('Нове завдання з вкладенням',{exact:true}).click();
       await card.waitFor({state:'hidden'});
       const created=page.getByRole('dialog',{name:'Нове завдання з вкладенням'});
+      await created.getByText('Автор запису',{exact:true}).waitFor();
       await created.getByLabel('Підготувати кріплення').waitFor();
       await created.getByRole('button',{name:'Інструкція.pdf'}).waitFor();
       await created.getByRole('button',{name:'Закрити завдання'}).click();

@@ -116,7 +116,7 @@
   border:1px solid var(--stage-yellow);background:var(--stage-raised);color:var(--stage-ink);border-radius:var(--stage-radius);
   padding:8px 12px;margin:12px 0 0 10px;max-width:190px;overflow-wrap:anywhere}
 .stage-brand #task-metrics button {min-width:0;width:100%;margin:0;padding:8px 4px;line-height:1.25;text-align:left;overflow-wrap:anywhere}
-.stage-brand #task-metrics button[aria-pressed="true"] {border-color:var(--stage-yellow);background:var(--stage-yellow);color:#161200}
+.stage-brand #task-metrics button[aria-pressed="true"] {border-color:var(--stage-selected-line);background:var(--stage-selected-fill);color:var(--stage-yellow)}
 .stage-brand #task-metrics button[aria-pressed="true"] small {color:inherit}
 .stage-brand .task-archive-action {color:var(--stage-red);border:1px solid var(--stage-line);background:transparent;margin:5px 8px;padding:5px 9px}
 .stage-brand :is(input,textarea,select):-webkit-autofill {
