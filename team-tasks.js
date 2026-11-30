@@ -2,71 +2,112 @@
 
 const canManageTeamTasks = () => me?.taskRights?.['tasks.assign'] ?? me?.catalogPermissions?.['team.manage']===true;
 
-function teamTaskForm() {
-  const priorities = Object.entries(taskPriorities).map(([key, label]) =>
-    `<option value="${key}" ${key === 'medium' ? 'selected' : ''}>${label}</option>`).join('');
-  form('Призначити завдання', `
-    <div class="task-editor-block"><label>Назва<input name="title" maxlength="180" required></label></div>
-    <div class="task-editor-block"><label>Опис<textarea name="description" maxlength="8000"></textarea></label></div>
-    <div class="task-editor-block"><label>Шоу<select name="show" required>${optionIds('shows')}</select></label>
-      <label>Від кого<select name="issuer" required data-current-issuer="${esc(me.id)}"><option value="${esc(me.id)}">${esc(me.full_name)}</option></select></label>
-      <label>Кому<select name="person" required disabled><option value="">Спочатку оберіть шоу</option></select></label></div>
-    <div class="task-editor-pair">
-      <div class="task-editor-block"><label>Пріоритет<select name="priority">${priorities}</select></label></div>
-      <div class="task-editor-block">${field('due', 'Дедлайн', 'datetime-local', false)}</div>
-    </div>
-    <details class="task-editor-block"><summary>Початок</summary>${field('start', 'Дата і час початку', 'datetime-local', false)}</details>`,
-  async data => {
-    if (!data.get('person')) {
-      toast('Оберіть відповідального виконавця');
-      return false;
+function taskEmployeePicker(name,label) {
+  return `<div class="task-person-field"><span class="task-person-label" id="task-person-${name}-label">${label}</span>
+    <input type="hidden" name="${name}"><details class="stage-picker">
+      <summary id="task-person-${name}" class="stage-picker-trigger" aria-labelledby="task-person-${name}-label task-person-${name}-value">
+        <span id="task-person-${name}-value" data-picker-value>Оберіть працівника</span><span class="stage-chevron" aria-hidden="true"></span></summary>
+      <div class="stage-picker-panel"><input type="search" aria-label="Пошук працівника · ${label}" placeholder="Знайти за іменем" autocomplete="off">
+        <div class="stage-picker-options" role="group" aria-label="${label}"></div></div>
+    </details></div>`;
+}
+
+function initTaskEmployeePicker(editor,name) {
+  const field=editor.elements[name].parentElement;
+  const value=field.querySelector('input[type=hidden]');
+  const picker=field.querySelector('details');
+  const summary=picker.querySelector('summary');
+  const query=picker.querySelector('input[type=search]');
+  const choice=picker.querySelector('[data-picker-value]');
+  const options=picker.querySelector('.stage-picker-options');
+  let people=[];
+  const normalize=text=>text.normalize('NFKC').toLocaleLowerCase('uk').trim();
+  function draw() {
+    const term=normalize(query.value);
+    options.replaceChildren();
+    for(const person of people.filter(person=>normalize(person.name).includes(term))){
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='stage-picker-option';
+      button.setAttribute('aria-pressed',String(person.id===value.value));
+      const avatar=document.createElement('span');
+      avatar.className='task-avatar';
+      avatar.setAttribute('aria-hidden','true');
+      avatar.textContent=stageInitials(person.name);
+      button.append(avatar,person.name);
+      button.onclick=()=>{select(person.id);picker.open=false;summary.focus();editor.setAttribute('data-stage-dirty','');};
+      options.append(button);
     }
-    const iso = key => data.get(key) ? new Date(data.get(key)).toISOString() : null;
-    try {
-      await take(db.rpc('stage_assign_task_with_issuer', {
-        p_show: data.get('show'), p_issuer:data.get('issuer'), p_assignee: data.get('person'), p_title: data.get('title'),
-        p_description: data.get('description'), p_priority: data.get('priority'),
-        p_start: iso('start'), p_due: iso('due')
-      }));
-      toast('Завдання призначено');
-      taskMode='active';taskShowFilter='';taskPartyFilter='all';taskMetricFilter='';taskQuickFilter='all';
-      return true;
-    } catch (error) { fail(error); return false; }
-  },true);
-  modal.querySelector('[type=submit]').textContent='Призначити';
-  modal.querySelector('form').classList.add('stage-task-form');
-  const show = modal.querySelector('[name=show]');
-  const person = modal.querySelector('[name=person]');
-  const issuer=modal.querySelector('[name=issuer]');
-  let generation = 0;
-  show.onchange = async () => {
-    const current = ++generation;
-    person.replaceChildren(new Option('Оберіть виконавця', ''));
-    person.disabled = true;
-    issuer.replaceChildren(new Option(me.full_name,me.id));
-    if (!show.value) return;
-    try {
-      const people = await take(db.rpc('stage_task_party_options', { p_show: show.value }));
-      if (current !== generation || !person.isConnected) return;
-      if (!people.length) {
-        person.firstElementChild.textContent = 'Немає доступних співробітників';
-        return;
-      }
-      for (const employee of people) {
-        person.add(new Option(employee.name, employee.id));
-        if(me.catalogPermissions?.['tasks.assign_on_behalf']&&employee.can_issue===true&&employee.id!==me.id) issuer.add(new Option(employee.name,employee.id));
-      }
-      if(people.some(employee=>employee.id===me.id)) person.value=me.id;
-      person.disabled = false;
-    } catch (error) {
-      if (current === generation && person.isConnected) fail(error);
+    if(!options.children.length) options.textContent=term?'Нікого не знайдено.':'Немає доступних працівників.';
+  }
+  function select(id) {
+    const found=people.find(person=>person.id===id);
+    value.value=found?.id||'';
+    choice.textContent=found?.name||'Оберіть працівника';
+    if(picker.open) draw();
+  }
+  function preparePicker() {
+    for(const other of editor.querySelectorAll('.stage-picker[open]')) if(other!==picker)other.open=false;
+    query.value='';
+    draw();
+  }
+  summary.addEventListener('click',()=>{if(!picker.open)preparePicker();});
+  picker.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&picker.open){
+      event.preventDefault();
+      event.stopPropagation();
+      picker.open=false;
+      summary.focus();
+    }else if((event.key==='ArrowDown'||event.key==='Enter')&&event.target===query){
+      event.preventDefault();
+      options.querySelector('button')?.focus();
+    }
+  });
+  query.oninput=draw;
+  return {set(available,preferred){people=available;select(preferred);},focus(){
+    if(!picker.open){preparePicker();picker.open=true;}
+    query.focus();
+  }};
+}
+
+function bindTaskParticipants(editor,{defaultIssuer=me.id,defaultRecipient=me.id,excludeRecipient}={}) {
+  const show=editor.elements.show;
+  const submit=editor.querySelector('[type=submit]');
+  const feedback=editor.querySelector('[data-task-people-status]');
+  const issuer=editor.elements.issuer?initTaskEmployeePicker(editor,'issuer'):null;
+  const recipient=initTaskEmployeePicker(editor,'recipient');
+  let generation=0;
+  const load=async()=>{
+    const request=++generation;
+    const currentIssuer=editor.elements.issuer?.value||defaultIssuer;
+    const currentRecipient=editor.elements.recipient.value||defaultRecipient;
+    submit.disabled=true;
+    feedback.textContent='Завантаження працівників…';
+    try{
+      const people=await take(db.rpc('stage_task_party_options',{p_show:show.value||null}));
+      if(request!==generation||!editor.isConnected)return;
+      issuer?.set(people,currentIssuer);
+      recipient.set(people.filter(person=>person.id!==excludeRecipient),currentRecipient);
+      feedback.textContent=people.length?'':'Немає доступних працівників.';
+      submit.disabled=!people.length;
+    }catch(error){
+      if(request!==generation||!editor.isConnected)return;
+      issuer?.set([],'');
+      recipient.set([],'');
+      feedback.textContent='Не вдалося завантажити працівників. ';
+      const retry=document.createElement('button');
+      retry.type='button';retry.textContent='Повторити';retry.onclick=load;
+      feedback.append(retry);
     }
   };
+  show.onchange=load;
+  load();
+  return {issuer,recipient};
 }
 
 function taskTransitions(task) {
   if (!taskAllows('status') || task.archived_at || task.owner_id!==me.id || task.inspection_id) return [];
-  if (!task.assigned_by) return Object.keys(taskStatuses);
+  if (!taskNeedsReview(task)) return Object.keys(taskStatuses);
   if (['done','review'].includes(task.status)) return [];
   return ['planned','todo','doing','blocked',...(task.status==='doing'?['review']:[])];
 }
@@ -97,13 +138,18 @@ async function loadTaskParticipantNames(tasks) {
 }
 
 function reassignTaskForm(task) {
-  const confirm=async()=>{
-    try {
-      const people=await take(db.rpc('stage_task_party_options',{p_show:task.show_id}));
+  const confirm=()=>{
+      let picker;
       form('Змінити виконавця',`<p>${esc(task.title)}</p>
-        <label>Кому<select name="recipient" required><option value="">Оберіть працівника</option>
-        ${people.filter(p=>p.id!==task.owner_id).map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
+        <input type="hidden" name="show" value="${esc(task.show_id)}">
+        ${taskEmployeePicker('recipient','Кому')}
+        <p role="status" data-task-people-status></p>
         <p class="team-error" role="alert"></p>`,async values=>{
+        if(!values.get('recipient')){
+          modal.querySelector('[role=alert]').textContent='Оберіть нового виконавця.';
+          picker.recipient.focus();
+          return false;
+        }
         try{
           await take(db.rpc('stage_reassign_task',{p_task:task.id,p_assignee:values.get('recipient'),p_expected:task.updated_at}));
           toast('Виконавця змінено.');
@@ -113,7 +159,7 @@ function reassignTaskForm(task) {
           return false;
         }
       });
-    }catch(error){fail(error);}
+      picker=bindTaskParticipants(modal.querySelector('form'),{defaultRecipient:'',excludeRecipient:task.owner_id});
   };
   modal.addEventListener('close',confirm,{once:true});
   modal.close();

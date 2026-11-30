@@ -372,9 +372,9 @@ function renderCatalog() {
     <div class="catalog-filter-bar"><div class="catalog-quick" aria-label="Швидкі фільтри">
       ${catalogFields.filter(([key])=>!['favorite','kind'].includes(key)).map(([key])=>`<div class="catalog-quick-group">
       <button type="button" data-quick-filter="${key}" aria-haspopup="dialog">
-        <span class="catalog-quick-value"></span><span aria-hidden="true">⌄</span></button>
+        <span class="catalog-quick-value"></span><span class="stage-chevron" aria-hidden="true"></span></button>
       <button type="button" data-clear-filter="${key}" hidden>×</button></div>`).join('')}</div>
-      <button type="button" class="stage-control" id="catalog-sort" aria-label="Сортування" aria-haspopup="dialog">${ico('sort')}<span></span> <span aria-hidden="true">⌄</span></button>
+      <button type="button" class="stage-control" id="catalog-sort" aria-label="Сортування" aria-haspopup="dialog">${ico('sort')}<span></span> <span class="stage-chevron" aria-hidden="true"></span></button>
     </div>
     <div class="catalog-result-bar">
       <span id="livecount" aria-live="polite"></span>
