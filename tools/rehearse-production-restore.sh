@@ -11,8 +11,8 @@ if [[ $# != 1 || "$source" != '-' && ! -r "$source" || ! "$expected" =~ ^[0-9]+$
   printf 'Usage: %s decrypted-pg_dump-file (or - to read decrypted bytes from stdin)\n' "$0" >&2
   exit 2
 fi
-if [[ -n "$candidate" && "$candidate" != 2.2.7 && "$candidate" != 2.2.13 ]]; then
-  printf 'Supported candidates: STAGE_REHEARSE_RELEASE=2.2.7 or 2.2.13\n' >&2
+if [[ -n "$candidate" && "$candidate" != 2.2.7 && "$candidate" != 2.2.13 && "$candidate" != 2.2.14 ]]; then
+  printf 'Supported candidates: STAGE_REHEARSE_RELEASE=2.2.7, 2.2.13 or 2.2.14\n' >&2
   exit 2
 fi
 if [[ -n "$candidate" && "${STAGE_REHEARSE_CANDIDATE:-0}" == 1 ]]; then
@@ -39,7 +39,7 @@ fi
 scratch=$("${runner[@]}" mktemp -d /tmp/stage-restore.XXXXXXXX </dev/null)
 db=stage_restore_$(date -u +%s)_$RANDOM
 cleanup() {
-  if [[ "$candidate" == 2.2.13 ]]; then
+  if [[ "$candidate" == 2.2.13 || "$candidate" == 2.2.14 ]]; then
     "${runner[@]}" dropdb -h /var/run/postgresql -U postgres --if-exists "$db" </dev/null
   fi
   "${runner[@]}" rm -rf -- "$scratch"
@@ -173,6 +173,24 @@ if [[ "$candidate" == 2.2.13 ]]; then
   [[ "$before" == "$(signature false)" ]] || { echo 'Existing records differ after the rehearsal.' >&2; exit 1; }
   run_sql -q < "$root/tools/test-workstation-2213.sql" > /dev/null
   printf 'PASS: Stage Base 2.2.13 restored database, migrations, row parity and access checks.\n'
+fi
+if [[ "$candidate" == 2.2.14 ]]; then
+  root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+  run_sql() { "${psql[@]}" -d "$db" "$@"; }
+  snapshot() {
+    cat "$root/tools/backup/verify-rehearsal-2213.sql" "$root/tools/backup/verify-rehearsal-2214.sql" |
+      run_sql -Atq -v before=false -v "candidate_applied=$1"
+  }
+  before=$(snapshot false)
+  if [[ -n ${STAGE_RESTORE_EXPECTED_SIGNATURE_FILE:-} &&
+    "$before" != "$(cat -- "$STAGE_RESTORE_EXPECTED_SIGNATURE_FILE")" ]]; then
+    echo 'Restored records differ from the Production snapshot.' >&2
+    exit 1
+  fi
+  run_sql -q < "$root/supabase/migrations/20261130010843_stage_task_participant_creation_2214.sql"
+  [[ "$before" == "$(snapshot true)" ]] || { echo 'Existing records differ after the rehearsal.' >&2; exit 1; }
+  run_sql -q < "$root/tools/test-task-creation-2214.sql" > /dev/null
+  printf 'PASS: Stage Base 2.2.14 restored database, migration, row parity and access checks.\n'
 fi
 if [[ "${STAGE_REHEARSE_CANDIDATE:-0}" == 1 ]]; then
   root=$(cd -- "$(dirname -- "$0")/.." && pwd)
